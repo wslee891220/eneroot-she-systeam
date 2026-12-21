@@ -1,4 +1,3 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -393,6 +392,11 @@ const STATUS_CHIP = {
 };
 
 let permits = [];
+let permitSeq = {};   // 날짜별 '마지막으로 발급한' 순번 기억(되돌아가지 않는 영구 카운터)
+let reportEmail = ''; // 저장 시 발급현황을 보낼 수신 이메일(Power Automate가 사용)
+const DEFAULT_SUBMIT_URL = 'https://default9ee95fecaf7942259ac8bcc5f3eb15.39.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/03/workflows/6187399d532945719b4027ba30656067/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=kHatuxO_zhUnJyH3H33YA_628I7xjPMpuzalCWIzZvM';
+let submitUrl = '';
+const SHAREPOINT_FILE_URL = 'https://lotteskeneroot-my.sharepoint.com/:x:/p/wslee/IQBDDsiqmbjFT6NYKGikMcqRAY7N1LdgTDPxbD_kfEU-bcA?e=rAHCST';
 let permitDocType = 'general';
 let draftItems = {};
 let draftGas = [];
@@ -427,11 +431,11 @@ function permitPanel(){
           <option value="fire">화기/제한공간 작업허가서</option>
         </select>
       </div>
-      <div class="field"><label>허가번호</label><input id="p-no" placeholder="예: 20-06-001호"></div>
+      <div class="field"><label>허가번호 <span style="font-size:10.5px;color:var(--text-muted);font-weight:400;">(저장 시 자동부여)</span></label><input id="p-no" readonly placeholder="발행일 기준 자동부여" style="background:var(--surface-2,#f4f5f7);"></div>
     </div>
     <div class="grid cols-3">
       <div class="field"><label>발행부서</label><input id="p-dept" placeholder="예: 안전보건팀"></div>
-      <div class="field"><label>발행일</label><input id="p-issue" type="date" value="${todayStr()}"></div>
+      <div class="field"><label>발행일</label><input id="p-issue" type="date" value="${todayStr()}" onchange="refreshPermitNo()"></div>
       <div class="field"><label>작업책임자(팀/직책/성명)</label><input id="p-chief" placeholder="예: 생산1팀/반장/홍길동"></div>
     </div>
     <div class="grid cols-2">
@@ -524,7 +528,13 @@ function permitPanel(){
     <h3><span class="bar"></span>발급 현황</h3>
     <div id="permit-list"></div>
     <div id="permit-xlsx-btn" style="margin-top:12px; display:none;">
-      <button class="btn secondary small" onclick="exportPermitExcel()">엑셀로 내려받기</button>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <button class="btn secondary small" onclick="exportPermitExcel()">엑셀로 내려받기</button>
+        <button class="btn small" onclick="submitPermits()">📤 미제출 재전송</button>
+        <button class="btn secondary small" onclick="configureReportEmail()">✉ 수신메일 설정</button>
+        <button class="icon-btn" title="제출(OneDrive 연동) 설정" onclick="configureSubmitUrl()">⚙</button>
+      </div>
+      <div id="permit-submit-status" style="margin-top:8px; font-size:11.5px; color:var(--text-muted);"></div>
     </div>
   </div>
 
@@ -734,8 +744,16 @@ function renderPpeArea(){
 function renderPermits(){
   const el = $('#permit-list'); if(!el) return;
   const btn = $('#permit-xlsx-btn'); if(btn) btn.style.display = permits.length ? 'block' : 'none';
+  const sEl = $('#permit-submit-status');
+  if(sEl){
+    const pend = permits.filter(p=>!p.submitted).length;
+    const mailPart = reportEmail ? ` · ✉ ${reportEmail}` : ' · ✉ 미설정';
+    sEl.textContent = submitUrl
+      ? `저장 시 OneDrive 자동전송 ON · 미제출 ${pend}건${mailPart}`
+      : '※ OneDrive 자동저장 미설정 — ⚙ 버튼에서 Power Automate URL을 1회 등록하세요';
+  }
   if(permits.length === 0){ el.innerHTML = '<div class="empty">등록된 허가서가 없습니다</div>'; return; }
-  el.innerHTML = `<table><thead><tr><th>허가번호</th><th>양식</th><th>작업내용</th><th>시간</th><th>상태</th><th></th></tr></thead><tbody>
+  el.innerHTML = `<table><thead><tr><th>허가번호</th><th>양식</th><th>작업내용</th><th>시간</th><th>상태</th><th>제출</th><th></th></tr></thead><tbody>
   ${permits.slice().reverse().map(p => `
     <tr>
       <td style="font-family:var(--font-mono); font-size:12px;">${p.no || '-'}</td>
@@ -743,10 +761,31 @@ function renderPermits(){
       <td><strong>${p.process || '-'}</strong><div style="color:var(--text-muted); font-size:11.5px;">${(p.content||'').slice(0,26)}</div></td>
       <td style="font-family:var(--font-mono); font-size:12px;">${p.tstart||'-'}~${p.tend||'-'}</td>
       <td>${STATUS_CHIP[p.status]}</td>
+      <td style="text-align:center; font-size:12px;">${p.submitted ? '✅' : '—'}</td>
       <td style="white-space:nowrap;"><button class="btn secondary small" onclick="printPermit('${p.id}')">인쇄</button> <button class="icon-btn" onclick="removePermit('${p.id}')">✕</button></td>
     </tr>`).join('')}
   </tbody></table>`;
 }
+/* ---- 허가번호 자동부여: YYYY-MM-DD-N (해당일 순차 1~10) ---- */
+function nextPermitNo(dateStr){
+  const d = (dateStr && dateStr.length >= 10) ? dateStr.slice(0,10) : todayStr();
+  const prefix = d + '-';
+  // 영구 카운터(permitSeq)를 바닥값으로 사용 → 삭제·새로고침해도 번호가 되돌아가지 않음
+  let maxSeq = parseInt(permitSeq[d], 10) || 0;
+  (permits || []).forEach(p => {
+    const no = (p.no || '').trim();
+    if(no.startsWith(prefix)){
+      const seq = parseInt(no.slice(prefix.length), 10);
+      if(!isNaN(seq) && seq > maxSeq) maxSeq = seq;
+    }
+  });
+  return prefix + (maxSeq + 1);
+}
+window.refreshPermitNo = function(){
+  const el = document.getElementById('p-no'); if(!el) return;
+  const issue = (document.getElementById('p-issue') || {}).value || todayStr();
+  el.value = nextPermitNo(issue);
+};
 function collectDraftPermit(){
   draftPpe.etc = $('#p-ppe-etc') ? $('#p-ppe-etc').value.trim() : '';
   return {
@@ -768,25 +807,154 @@ window.resetPermitForm = function(){
   ['p-no','p-dept','p-chief','p-process','p-equip','p-content','p-tstart','p-tend','p-tcomplete','p-textend','p-textend-approver','p-special','p-permit-edu','p-company','p-siteManager','p-contact','p-issuer','p-approver','p-safetyCheck','p-siteChief','p-finalCheck','p-finalApproveTime'].forEach(id => { const e = document.getElementById(id); if(e) e.value=''; });
   const issueEl = document.getElementById('p-issue'); if(issueEl) issueEl.value = todayStr();
   window.onPermitTypeChange();
+  refreshPermitNo();
   toast('입력값이 초기화되었습니다');
 };
 window.addPermit = async function(){
   const draft = collectDraftPermit();
   if(!draft.process && !draft.content){ toast('공정명 또는 작업내용을 입력해 주세요'); return; }
-  permits.push({
-    id: uid(), status: '작성완료', ...draft,
+  draft.no = nextPermitNo(draft.issueDate);  // 저장 시점 기준 순차 자동부여(중복 방지)
+  // 이 번호를 '영구 소비' 처리 → 삭제/새로고침 후에도 재사용되지 않음
+  {
+    const dkey = (draft.issueDate && draft.issueDate.length >= 10) ? draft.issueDate.slice(0,10) : todayStr();
+    const usedSeq = parseInt(draft.no.slice(draft.no.lastIndexOf('-') + 1), 10) || 0;
+    permitSeq[dkey] = Math.max(parseInt(permitSeq[dkey], 10) || 0, usedSeq);
+    await storeSet('permitSeq', permitSeq);
+  }
+  const newPermit = {
+    id: uid(), status: '작성완료', submitted: false, ...draft,
     items: JSON.parse(JSON.stringify(draftItems)),
     gas: JSON.parse(JSON.stringify(draftGas)),
     ppe: JSON.parse(JSON.stringify(draftPpe)),
-  });
-  await storeSet('permits', permits);
+  };
+  permits.push(newPermit);
+  await storeSet('permits', permits);   // ① 로컬 백업(유실 방지) 먼저
+  // ② 저장과 동시에 자동 전송(OneDrive 엑셀). 실패해도 로컬엔 남아 재전송 가능.
+  let autoMsg = '';
+  if(submitUrl){
+    const sent = await sendPermitRow(newPermit);
+    await storeSet('permits', permits);
+    autoMsg = sent ? ' · OneDrive 전송됨 ✅' : ' · 전송 실패(미제출, 재전송 가능) ⚠';
+  }
   ['p-no','p-dept','p-chief','p-process','p-equip','p-content','p-tstart','p-tend','p-tcomplete','p-textend','p-textend-approver','p-special','p-permit-edu','p-company','p-siteManager','p-contact','p-issuer','p-approver','p-safetyCheck','p-siteChief','p-finalCheck','p-finalApproveTime'].forEach(id => { const e = document.getElementById(id); if(e) e.value=''; });
   window.onPermitTypeChange();
-  renderPermits(); toast('허가서가 저장되었습니다');
+  refreshPermitNo();
+  renderPermits(); toast(`허가서 저장 (허가번호 ${draft.no})${autoMsg}`);
 };
 window.removePermit = async function(id){
   permits = permits.filter(x=>x.id!==id);
   await storeSet('permits', permits); renderPermits();
+};
+
+/* ---- 발급현황 제출(OneDrive/SharePoint 자동 저장) ---- */
+// 보안상 샌드박스 웹페이지는 SharePoint/OneDrive에 직접 쓸 수 없습니다(Microsoft 로그인 필요).
+// Power Automate의 "HTTP 요청을 받을 때" 트리거 URL을 설정하면, 제출 버튼이 그 URL로
+// 한 줄씩 데이터를 보내고 흐름이 엑셀 표에 행을 추가합니다.
+function permitToRow(p){
+  const items = Object.keys(p.items||{}).filter(k => p.items[k]).join(', ');
+  return {
+    허가번호: p.no || '',
+    양식: docTypeLabel(p.doctype),
+    발행부서: p.dept || '',
+    발행일: p.issueDate || '',
+    작업책임자: p.chief || '',
+    업체명: p.company || '',
+    공정명: p.process || '',
+    설비명: p.equip || '',
+    작업내용: p.content || '',
+    작업시작: p.tstart || '',
+    작업종료: p.tend || '',
+    작업종류: items,
+    발급자: p.issuer || '',
+    승인자: p.approver || '',
+    최종승인시간: p.finalApproveTime || '',
+    상태: p.status || '',
+    제출시각: new Date().toISOString(),
+    수신메일: reportEmail || '',   // Power Automate 메일 발송 동작의 받는사람으로 사용
+  };
+}
+// 한 건 전송(공용). no-cors라 성공 여부는 "요청 전송 성공"까지만 보장.
+async function sendPermitRow(p){
+  if(!submitUrl) return false;
+  try{
+    await fetch(submitUrl, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(permitToRow(p)),
+    });
+    p.submitted = true;
+    p.submittedAt = new Date().toISOString();
+    return true;
+  }catch(e){ return false; }
+}
+window.configureReportEmail = async function(){
+  const v = prompt(
+    '허가서 저장 시 발급현황을 받을 이메일 주소를 입력하세요.\n' +
+    '(여러 명이면 쉼표(,)로 구분 · 비우면 메일 발송 안 함)\n\n' +
+    '※ 실제 메일 발송은 Power Automate 흐름에서 처리됩니다.',
+    reportEmail || ''
+  );
+  if(v === null) return;
+  reportEmail = v.trim();
+  await storeSet('reportEmail', reportEmail);
+  toast(reportEmail ? `수신메일 설정: ${reportEmail}` : '수신메일이 해제되었습니다');
+  renderPermits();
+};
+window.configureSubmitUrl = async function(){
+  const cur = submitUrl || '';
+  const v = prompt(
+    '발급현황을 OneDrive 엑셀(안전작업허가서 발급현황.xlsx)에 자동 저장하려면,\n' +
+    'Power Automate "HTTP 요청을 받을 때" 트리거의 URL을 붙여넣으세요.\n\n' +
+    '(설정 방법은 저장 후 안내 메시지를 참고하세요. 비우면 저장이 취소됩니다.)',
+    cur
+  );
+  if(v === null) return;
+  submitUrl = v.trim();
+  await storeSet('submitUrl', submitUrl);
+  toast(submitUrl ? '제출 URL이 저장되었습니다' : '제출 URL이 해제되었습니다');
+  renderPermits();
+};
+window.submitPermits = async function(){
+  const pending = permits.filter(p => !p.submitted);
+  if(pending.length === 0){ toast('제출할 신규 허가서가 없습니다 (모두 제출됨)'); return; }
+
+  if(!submitUrl){
+    alert(
+      '⚠ OneDrive 자동 저장을 위해 먼저 1회 설정이 필요합니다.\n\n' +
+      '[이유] 이 페이지는 보안상 SharePoint/OneDrive에 직접 쓸 수 없습니다.\n' +
+      'Microsoft 로그인 권한이 필요하기 때문입니다. 대신 Power Automate를\n' +
+      '중계로 사용하면 제출 버튼 한 번으로 엑셀에 행이 자동 추가됩니다.\n\n' +
+      '[설정 방법]\n' +
+      '1) make.powerautomate.com 접속 → 내 흐름 → 새 흐름 → "인스턴트 클라우드 흐름"\n' +
+      '2) 트리거: "HTTP 요청을 받을 때" 선택\n' +
+      '3) "Excel Online(Business) - 표에 행 추가" 동작 추가\n' +
+      '   - 위치: OneDrive for Business / 파일: 안전작업허가서 발급현황.xlsx\n' +
+      '   - 표: 발급현황 표(엑셀에서 "표"로 지정되어 있어야 함)\n' +
+      '   - 각 열에 본문(body)의 허가번호·발행일·공정명 등을 매핑\n' +
+      '4) 저장하면 생성되는 "HTTP POST URL"을 복사\n' +
+      '5) 아래 ⚙(제출 설정) 버튼에 그 URL을 붙여넣기\n\n' +
+      '설정을 지금 진행하시겠습니까? → 확인을 누르면 URL 입력창이 열립니다.'
+    );
+    window.configureSubmitUrl();
+    return;
+  }
+
+  const statusEl = $('#permit-submit-status');
+  if(statusEl) statusEl.textContent = `제출 중… (${pending.length}건)`;
+  let ok = 0, fail = 0;
+  for(const p of pending){
+    const sent = await sendPermitRow(p);
+    if(sent) ok++; else fail++;
+  }
+  await storeSet('permits', permits);
+  renderPermits();
+  if(statusEl){
+    statusEl.textContent = fail
+      ? `제출 완료 ${ok}건 · 실패 ${fail}건 (네트워크/URL 확인 필요)`
+      : `✅ ${ok}건 제출 완료 — OneDrive 엑셀에 행이 추가됩니다`;
+  }
+  toast(fail ? `제출 ${ok}건 완료, ${fail}건 실패` : `${ok}건 제출 완료`);
 };
 
 /* ---- 인쇄(원본 양식 스타일) ---- */
@@ -1008,6 +1176,9 @@ body{ margin:0; font-family:'Malgun Gothic', -apple-system, sans-serif; color:#0
 .pf-cs-table thead th{ background:#EAEAEA; text-align:center; vertical-align:middle; font-size:9px; padding:3px 2px; }
 .pf-cs-table tbody td{ font-size:8.5px; padding:2px 4px; vertical-align:top; line-height:1.25; }
 .pf-cs-table tbody td.pf-center{ vertical-align:middle; text-align:center; }
+.pf-heat-table thead th{ background:#EAEAEA; text-align:center; vertical-align:middle; }
+.pf-heat-table tbody td{ vertical-align:top; padding:4px 6px; }
+.pf-heat-table tbody td.pf-center{ vertical-align:middle; text-align:center; }
 .pf-approve th{ background:#F0F0F0; }
 .pf-approve td, .pf-approve th{ padding:2px 3px; }
 .pf-cat-title{ background:#EAEAEA; font-weight:700; padding:3px 6px; font-size:10.5px; border:1px solid #000; border-bottom:none; }
@@ -1333,8 +1504,147 @@ function heatPanel(){
       </tbody></table>
       <p style="font-size:11.5px; color:var(--text-muted); margin-top:10px;">* 간이 산출식 기준이며, 정확한 판단은 고용노동부·기상청 공식 체감온도 자료를 함께 참고해야 합니다.</p>
     </div>
+  </div>
+  ${heatCheckCard()}`;
+}
+
+/* ============ 폭염(온열질환) 대비 안전보건점검표 ============ */
+const HEAT_CHECK_ITEMS = [
+  { gb:'계획', item:'혹서기(폭염) 대응 안전보건관리계획 수립 여부',
+    def:'예방수칙 수립' },
+  { gb:'물', item:'[산업안전보건기준에 관한 규칙 제571조]\n깨끗하고 시원한 물, 음료, 식염포도당 제공\n냉수기, 보냉박스, 워터저그 등 (위생관리 포함)',
+    def:'냉온수기 및 제빙기 정상 운영 중' },
+  { gb:'그늘', item:'[산업안전보건법 시행령 제96조의2]\n휴게시설 적정인원 수용 (법정 크기 준수)\n[산업안전보건법 시행규칙 제194조의2]\n휴게시설 적정거리 위치 (왕복 이동 소요시간이 휴게시간의 20% 이내)\n휴게시설 적정온도(18℃~28℃) 유지 여부\n창문 및 조명 설치, 의자 등 비품 비치 여부\n[산업안전보건기준에 관한 규칙 제560조의2]\n31℃ 이상 폭염작업시 냉방/통풍장치 가동',
+    def:'-휴게시설 : 10.45㎡\n-공정과 거리 : 20M\n-적정온도 : 21℃\n-조명, 강화도어, 의자, 책상 비치\n-하절기 냉방장치 가동 중' },
+  { gb:'휴식', item:'[산업안전보건법 시행규칙 제194조의2]\n온ㆍ습도계 비치, 기록 담당자 지정, 기록 보관\n[산업안전보건기준에 관한 규칙 제560조의2, 3항]\n31℃ 이상 폭염작업시 적절한 휴식 부여\n33℃ 이상 폭염작업시 매 2시간 이내 20분 이상 휴식\n[산업안전보건기준에 관한 규칙 제567조 2항]\n폭염 노출 옥외장소 그늘진 장소 제공',
+    def:'-체감온도계 측정/기록 중(오전, 오후)\n-체감온도에 따른 휴게시간 부여 중\n-공정 : 그늘진 장소' },
+  { gb:'관리', item:'취약 근로자 관리 담당자 지정, 모니터링 여부(고령자, 고혈압자 등 혈압측정 및 면담) ※ 첨부1. 온열질환 자가진단표 점검 활용\n[산업안전보건법 시행규칙 제194조의2]\n휴게시설 청소ㆍ관리 담당자 지정 여부\n[산업안전보건기준에 관한 규칙 제567조 3항]\n33℃ 이상 폭염작업시 휴식 부여 매우 곤란시\n→ 개인용 냉방, 통풍장치, 보냉장구 지급/가동\n폭염 육성ㆍ안내방송 등 활용 위험성 안내 여부',
+    def:'-신규자, 고혈압자 관리(자가진단표 작성 등)\n-휴게실 청소, 관리(주2회 청소 용역)\n-폭염작업 휴게시간 보장\n-메일 폭염특보 공지\n-신규출입자 안내 중' },
+  { gb:'교육', item:'온열질환 예방 대응/계획(단계별 대응요령 등)',
+    def:'안전교육 실시' },
+  { gb:'비상대응', item:'[산업안전보건기준에 관한 규칙 제562조 3항]\n온열질환자 발생 시 비상대응체계 수립 여부(훈련, 구조ㆍ구급 물품 등 비치 상태)',
+    def:'비상조치체계도 발령' },
+];
+const HEAT_SELF_Q = [
+  '오늘 아침 전과 다르게 몸 상태가 좋지 않다고 느낀다.',
+  '최근 활동 후 쉬었으나 몸의 열이 식지 않는다고 느낀다.',
+  '아래의 질환이 있거나, 약을 복용하였다.\n질환: 당뇨, 고혈압, 심장병, 신장병, 피부질환, 정신질환\n약: 감기약, 멀미약, 수면유도제, 혈압약, 이뇨제, 신경-정신질환약',
+  '어젯밤 설사, 음주로 인한 숙취, 근심걱정 등으로 인해 잠을 잘 이루지 못했다.',
+  '최근 힘든 일이 있어 심신이 지쳐있다.',
+  '평소 에어컨을 틀어두어도 땀이 흐를 정도로 더위를 쉽게 느낀다.',
+  '온열질환으로 인한 증상(어지러움, 두통, 열 등)을 경험한 적이 있다.',
+  '나는 일을 시작하게 되면 쉴새 없이 전념하게 된다.',
+  '폭염기간이라도 계획대로 반드시 외부작업 혹은 활동을 진행하여 한다.',
+  '나에게 맡겨진 일을 가급적 스스로 하며, 일일이 챙겨 끝까지 처리하려 한다.',
+];
+let heatCheckDraft = null;   // { rows:[{...item, state, result}] }
+
+function heatCheckCard(){
+  return `
+  <div class="card">
+    <h3><span class="bar"></span>폭염(온열질환) 대비 안전보건점검표</h3>
+    <div class="grid cols-3">
+      <div class="field"><label>사업장</label><input id="hc-site" value="울산에너루트2호_울산"></div>
+      <div class="field"><label>점검일</label><input id="hc-date" type="date" value="${todayStr()}"></div>
+      <div class="field"><label>점검자</label><input id="hc-inspector" placeholder="예: 이우상"></div>
+    </div>
+    <div style="font-size:11.5px; color:var(--text-muted); margin-bottom:8px;">상태 판정 : O 양호 · X 조치필요</div>
+    <div id="hc-rows" style="border:1px solid var(--border); border-radius:8px; overflow:hidden;"></div>
+    <div style="display:flex; gap:8px; margin-top:12px;">
+      <button class="btn" onclick="printHeatCheck()">점검표 출력</button>
+      <button class="btn secondary" onclick="printHeatSelf()">온열질환 자가진단표 출력</button>
+      <button class="btn secondary" onclick="resetHeatCheck()">조치결과 초기화</button>
+    </div>
   </div>`;
 }
+function renderHeatCheck(){
+  const el = $('#hc-rows'); if(!el) return;
+  if(!heatCheckDraft){ heatCheckDraft = { rows: HEAT_CHECK_ITEMS.map(x => Object.assign({}, x, {state:'O', result:x.def})) }; }
+  el.innerHTML = heatCheckDraft.rows.map((r,i) => `
+    <div style="display:grid; grid-template-columns:70px 1fr 120px 1fr; gap:0; border-top:${i?'1px solid var(--border)':'none'};">
+      <div style="padding:9px 8px; font-weight:700; background:#F6F3EC; display:flex; align-items:center; justify-content:center; text-align:center; border-right:1px solid var(--border);">${r.gb}</div>
+      <div style="padding:9px 10px; font-size:11.5px; white-space:pre-line; line-height:1.5; border-right:1px solid var(--border);">${r.item}</div>
+      <div style="padding:9px 8px; border-right:1px solid var(--border); display:flex; align-items:center; justify-content:center;">
+        <div class="seg" data-hi="${i}">
+          <button data-v="O" class="${r.state==='O'?'on ok':''}">O 양호</button>
+          <button data-v="X" class="${r.state==='X'?'on ng':''}">X 조치</button>
+        </div>
+      </div>
+      <div style="padding:7px 8px;"><textarea data-hr="${i}" style="width:100%; min-height:72px; font-size:11.5px;">${r.result||''}</textarea></div>
+    </div>`).join('');
+  el.addEventListener('click', e => {
+    const btn = e.target.closest('button[data-v]'); if(!btn) return;
+    const seg = btn.parentElement; const i = +seg.dataset.hi;
+    heatCheckDraft.rows[i].state = btn.dataset.v;
+    $$('button', seg).forEach(b => b.classList.remove('on','ok','ng'));
+    btn.classList.add('on', btn.dataset.v==='O'?'ok':'ng');
+  });
+  el.addEventListener('input', e => {
+    const ta = e.target.closest('textarea[data-hr]'); if(!ta) return;
+    heatCheckDraft.rows[+ta.dataset.hr].result = ta.value;
+  });
+}
+window.resetHeatCheck = function(){
+  if(!confirm('조치결과를 서식 기본값으로 되돌릴까요?')) return;
+  heatCheckDraft = null; renderHeatCheck(); toast('초기화되었습니다');
+};
+function buildHeatCheckPrintHTML(){
+  const site = $('#hc-site') ? $('#hc-site').value : '';
+  const date = $('#hc-date') ? $('#hc-date').value.replace(/-/g,'.') : '';
+  const insp = $('#hc-inspector') ? $('#hc-inspector').value.trim() : '';
+  const rows = (heatCheckDraft ? heatCheckDraft.rows : HEAT_CHECK_ITEMS.map(x=>Object.assign({},x,{state:'O',result:x.def})));
+  const body = rows.map(r => `<tr>
+    <td class="pf-center" style="font-weight:700; width:9%;">${r.gb}</td>
+    <td style="width:49%; white-space:pre-line; font-size:9px; line-height:1.45;">${r.item}</td>
+    <td class="pf-center" style="width:7%; font-weight:700;">${r.state||''}</td>
+    <td style="width:35%; white-space:pre-line; font-size:9px; line-height:1.45;">${(r.result||'').replace(/</g,'&lt;')}</td>
+  </tr>`).join('');
+  return `
+  <div class="pf-form">
+    <div class="pf-title">폭염(온열질환) 대비 안전보건점검표</div>
+    <table class="pf-table pf-headtable">
+      <tr><th style="width:12%;">사 업 장</th><td style="width:50%;">${site}</td>
+          <th style="width:12%;">점 검 일</th><td>${date}</td></tr>
+      <tr><th>점 검 자</th><td>${stampRight(insp)}</td><th>확 인 자</th><td>${stampRight('')}</td></tr>
+    </table>
+    <div style="text-align:right; font-size:9px; margin:2px 0 3px;">(O : 양호, X : 조치필요)</div>
+    <table class="pf-table pf-heat-table">
+      <thead><tr><th style="width:9%;">구분</th><th style="width:49%;">점검항목</th><th style="width:7%;">상태</th><th style="width:35%;">조치결과</th></tr></thead>
+      <tbody>${body}</tbody>
+    </table>
+    <div style="text-align:right; font-weight:700; font-size:11px; margin-top:10px;">㈜울산에너루트2호</div>
+  </div>`;
+}
+window.printHeatCheck = function(){ openPrintWindow(buildHeatCheckPrintHTML(), PRINT_CSS); };
+
+function buildHeatSelfPrintHTML(){
+  const rows = HEAT_SELF_Q.map((q,i) => `<tr>
+    <td class="pf-center" style="width:7%;">${i+1}</td>
+    <td style="white-space:pre-line; font-size:9.5px; line-height:1.45;">${q}</td>
+    <td class="pf-center" style="width:12%; height:34px;"></td>
+    <td class="pf-center" style="width:12%;"></td>
+  </tr>`).join('');
+  return `
+  <div class="pf-form">
+    <div class="pf-title">온열질환 자가진단표</div>
+    <div class="pf-box" style="font-size:9.5px; line-height:1.5; margin-bottom:6px;">본 진단표는 폭염으로부터 옥외 직사광선 노출 및 고열취급 등의 환경에서 작업하는 근로자의 신체적 이상 여부를 자가 진단하여 온열질환 관리에 활용하며, 피로와 정신적 스트레스 등을 선제적으로 판별하고 안전보건에 관한 조치를 위한 목적으로 활용합니다.</div>
+    <table class="pf-table pf-headtable">
+      <tr><th style="width:14%;">성명</th><td style="width:36%;">${stampRight('')}</td><th style="width:14%;">점검일</th><td>202 년 월 일</td></tr>
+    </table>
+    <table class="pf-table pf-heat-table">
+      <thead><tr><th style="width:7%;">NO</th><th>문항내용</th><th style="width:12%;">예</th><th style="width:12%;">아니요</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <div class="pf-note" style="border-top:1px solid #000; font-size:9px; line-height:1.5;">※ 폭염기간 당일 작업 전 시행하며, 판별점수는 해당일의 취약 정도임. (행정안전부 자료 참조) (점수가 높을수록 온열질환 경험 가능성도 연계됨)</div>
+    <table class="pf-table" style="margin-top:4px;">
+      <tr><th class="pf-center" style="width:16%; background:#F0F0F0;">'예'의 갯수</th><td class="pf-center">0~2개</td><td class="pf-center">3~6개</td><td class="pf-center">7개 이상</td></tr>
+      <tr><th class="pf-center" style="background:#F0F0F0;">온열질환 취약도</th><td class="pf-center">낮음 (　)</td><td class="pf-center">보통 (　)</td><td class="pf-center">높음 (　)</td></tr>
+      <tr><th class="pf-center" style="background:#F0F0F0;">비고</th><td class="pf-center">-</td><td class="pf-center">보통 정도의 주의</td><td class="pf-center">폭염 시기 높은 주의 필요</td></tr>
+    </table>
+  </div>`;
+}
+window.printHeatSelf = function(){ openPrintWindow(buildHeatSelfPrintHTML(), PRINT_CSS); };
+
 window.calcHeat = function(){
   const t = parseFloat($('#h-temp').value);
   const h = parseFloat($('#h-humid').value);
@@ -2604,13 +2914,18 @@ async function init(){
   showPanel('permit');
 
   permits = await storeGet('permits', []);
+  permitSeq = await storeGet('permitSeq', {});
+  reportEmail = await storeGet('reportEmail', '');
+  submitUrl = await storeGet('submitUrl', DEFAULT_SUBMIT_URL);
   checklists = await storeGet('checklists', []);
 
   window.onPermitTypeChange();
+  refreshPermitNo();
   renderPermits();
   renderArchive();
   window.renderChecklistDraft();
   renderChecklistHistory();
+  renderHeatCheck();
 
   const dep = $('#h-deploy');
   if(dep){
@@ -2622,5 +2937,3 @@ init();
 </script>
 </body>
 </html>
-
-</body></html>
