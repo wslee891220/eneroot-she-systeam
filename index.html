@@ -329,7 +329,6 @@ clockTick(); setInterval(clockTick, 30000);
 /* ============ 메뉴 정의 ============ */
 const MENUS = [
   {id:'permit', title:'안전작업허가서', sub:'일반 / 화기·제한공간 양식별 작성, 발급 관리 및 원본 양식 인쇄', icon:'doc'},
-  {id:'checklist', title:'고압가스 점검', sub:'고압가스 저장소·판매·사용시설 안전점검표 작성 및 출력', icon:'check'},
   {id:'heat', title:'체감온도', sub:'기온·습도 기반 온열질환 예방 단계 산출', icon:'sun'},
 ];
 const ICONS = {
@@ -365,26 +364,25 @@ function showPanel(id){
 
 /* ============ 1. 안전작업허가서 ============ */
 const GENERAL_CATS = {
-  '기계 작업': ['작업구역설정 및 경계표시','인화성, 유해물질 확인','기계,배관 내부내용물 확인','전기차단 확인','시건장치 확인','방폭공구 사용','주위 유해물질 비산조치','Blind 설치 또는 Valve 분리','밸브차단 및 Tag 부착'],
-  '전기/계기 작업': ['작업구역설정 및 경계표시','주 차단 스위치 Off','제어 차단기 내림','차단 표시판 부착','시건장치 확인','현장 스위치 Off','절연보호구 사용','활선경보기의 작동 여부'],
-  '중장비 작업': ['중장비 종류( )','장비 운전자격증 소지여부','지반의 상태 이상유무','전선, 설비 간섭여부','현장책임자 및 신호수 배치','작업구역, 안전장치 이상유무','매트 등 부속장구 이상유무','중량물작업 계획서의 작성 유무','보행로의 확보 유무'],
-  '고소 작업': ['비계설치 및 확인(결속)','안전발판의 고정 설치 점검','안전망(추락방지)설치 점검','사다리의 안전점검 여부','안전벨트 착용 점검','낙하물 주의 표시 설치','개구부 등의 막음 조치','고소장비의 안전점검 여부(스카이,렌탈 안전점검)','작업구역설정 및 경계표시'],
-  '굴착 작업': ['배관, 전/계장 Cable 매설 여부(관련 도면 확인)','작업구역 설정, Fence 설치','굴착면의 붕괴 예방(1m 이상, 기울기·흙막이 등)','굴착작업 계획서의 작성 유무','보행로의 확보 유무'],
-  '보온 작업': ['작업구역설정 및 경계표시','주위 유해물질 비산유무','기타 장애물 유무','보행로의 확보 유무'],
-  '기타 점검 사항(공통)': ['작업구역설정 및 경계표시','미승인 공구의 사용','안전보호구 착용','방폭공구 사용','허가된 작업자 여부(안전교육 이수 여부)','유해.위험물질 사용여부(MSDS 첨부 필수)','이 작업과 관련된 인터록 장치 확인'],
-  '방사선 작업': ['비인가자 출입제한 여부','방사선 위험 경고표지 게시 여부','자격증 소지 여부','도면첨부'],
+  '기계 작업': ['Blind 설치 또는 Valve 분리','밸브차단 및 Tag 부착','인화성, 유해성물질 확인','기계,배관 내용물 제거 확인','전원차단 확인','LOTO 실시 여부','주위 유해물질 비산조치'],
+  '전기/계기 작업': ['전원 및 제어계통 차단 확인','LOTO 실시 여부','검전 및 잔류에너지 제거 여부(전기, 압력, 유압 등)','현장 스위치 차단 확인','절연보호구 착용 여부','활선작업 시 활선경보기 착용(해당 시)','인터록·알람 우회 승인 여부','관련 도면 및 회로도 확인 여부'],
+  '중장비 작업': ['중장비 종류 (                     )','현장책임자 및 신호수 지정','지반의 상태 이상 유무','작업반경 통제','중장비 안전장치 정상 작동 여부','작업계획서 작성 여부(해당 시)','보행로의 확보 유무'],
+  '굴착 작업': ['배관, 전/계장 Cable 매몰 여부 : 관련 도면 확인','작업구역 설정, Fence 설치','굴착면의 붕괴 예방 조치 여부 : 굴착면 기울기, 흙막이 등','굴착작업 계획서의 작성 유무','보행로의 확보 유무'],
+  '고소 작업': ['비계설치 및 확인 (필증)','안전발판의 고정 설치 여부','안전망(추락방지)설치 점검','사다리 사용상태 적정 여부','안전벨트 착용 점검','낙하물 주의 표시 설치','개구부 등의 막음 조치','고소장비의 안전점검 여부 : 스카이, 렌탈 안전점검'],
+  '방사선 작업': ['관리구역 설정 및 출입통제 여부','위험경고 표지 설치 여부','방사선 감시자 배치 여부','방사선 작업계획서 비치 여부'],
+  '기타 점검 사항(공통)': ['작업구역설정 및 경계표시','승인된 공구의 사용 여부','안전보호구 착용','필요시 방폭공구 사용 여부','작업자 안전교육 이수 여부','유해·위험물질 사용 여부(MSDS 비치)','작업과 관련된 인터록 확인','비상대피로 확보 여부','TBM 실시 여부'],
 };
 const FIRE_CATS = {
-  '화기 작업': ['밸브차단 및 Tag 부착','Blind 설치 또는 Valve 분리','용기개방 및 불활성가스 치환','용기, 배관 Cleaning 실시','불꽃비산 방지(방화포설치)','소화기 및 소방호스 비치','주변 10m 이내 인화성 및 가연물질 제거','화재감시자 선정 및 배치','가연성가스 체류여부 확인','용접기 이상유무 (접지, 파손)','방폭공구 사용','가스농도 측정 여부'],
-  '제한공간 출입 작업': ['밸브차단 및 Tag 부착','용기내 내용물제거 및 청소','용기와 관련된 Flange에 Blind 설치 또는 Valve 분리','용기 내 환기 여부','호흡용 기구의 비치 및 구명로프 설치','입조감시자 선정 및 배치','방폭등, 장비, 공구 사용여부','기기의 전기적 차단 여부','가스농도 측정 여부','특별교육실시 여부 확인','출입금지 조치 여부 확인 : 작업 휴식사간, 점심시간 등'],
-  '고소 작업': ['비계설치 및 확인 (필증)','안전발판의 고정 설치 여부','안전망(추락방지)설치 여부','사다리의 안전점검 여부','안전벨트 착용 여부','낙하물 주의 표시 설치','개구부 등의 막음 조치','고소장비의 안전점검 여부 : 스카이, 렌탈 안전점검'],
-  '기타 점검 사항(공통)': ['전원 차단 및 차단표지, 시건','작업구역설정 및 경계표시','허가된 작업자(안전교육 이수)','유해,위험물질 사용(MSDS첨부)'],
+  '화기 작업': ['밸브차단 및 Tag 부착','Blind 설치 또는 Valve 분리','용기개방 및 불활성가스 치환','용기, 배관 Cleaning 실시','불꽃비산 방지(방화포설치)','소화기 및 소방호스 비치','주변 인화성 및 가연물질 제거','화재감시자 선정 및 배치','가연성가스 농도 측정 및 체류 여부 확인','용접 기기 안전점검의 여부 : 용접기, 발전기, 그라인더 등'],
+  '제한공간 출입 작업': ['밸브차단 및 Tag 부착','용기내 내용물제거 및 청소','용기와 관련된 Flange에 Blind 설치 또는 Valve 분리','용기 내 환기 여부','구조장비(구명로프, 삼각대 등) 및 호흡용 보호구 비치','입조감시자 선정 및 배치','방폭등, 장비, 공구 사용여부','기기의 전기적 차단 여부','가스농도 측정 여부','특별교육실시 여부 확인','출입금지 조치 여부 확인 : 작업 휴식시간, 점심시간 등','비상구조 연락체계 확보 여부'],
+  '고소 작업': ['비계설치 및 확인 (필증)','안전발판의 고정 설치 여부','안전망(추락방지)설치 점검','사다리 사용상태 적정 여부','안전벨트 착용 점검','낙하물 주의 표시 설치','개구부 등의 막음 조치','고소장비의 안전점검 여부 : 스카이, 렌탈 안전점검'],
+  '기타 점검 사항(공통)': ['LOTO 실시 여부','작업구역설정 및 경계표시','작업자 안전교육 이수 여부','유해,위험물질 사용(MSDS비치)','TBM 실시 여부'],
 };
 const PERMIT_FORM_TYPES = {
   general: {label:'일반 작업허가서', cats: GENERAL_CATS},
   fire: {label:'화기/제한공간 작업허가서', cats: FIRE_CATS},
 };
-const PPE_LIST = ['안전모','안전화','안전벨트','보안경','보안면','마스크','공기호흡기','안전로프'];
+const PPE_LIST = ['안전모','안전화','안전벨트(그네식)','보안경','보안면','마스크(방독,방진)','공기호흡기','안전로프'];
 const STATUS_CHIP = {
   '작성완료':'<span class="chip amber"><span class="dot"></span>작성완료</span>',
   '승인':'<span class="chip green"><span class="dot"></span>승인완료</span>',
@@ -431,22 +429,22 @@ function permitPanel(){
           <option value="fire">화기/제한공간 작업허가서</option>
         </select>
       </div>
-      <div class="field"><label>허가번호 <span style="font-size:10.5px;color:var(--text-muted);font-weight:400;">(저장 시 자동부여)</span></label><input id="p-no" readonly placeholder="발행일 기준 자동부여" style="background:var(--surface-2,#f4f5f7);"></div>
+      <div class="field"><label>허가번호 <span style="font-size:10.5px;color:var(--text-muted);font-weight:400;">(출력 후 수기 기재)</span></label><input id="p-no" readonly placeholder="출력 후 수기로 기재" style="background:var(--surface-2,#f4f5f7);"></div>
     </div>
     <div class="grid cols-3">
       <div class="field"><label>발행부서</label><input id="p-dept" placeholder="예: 안전보건팀"></div>
-      <div class="field"><label>발행일</label><input id="p-issue" type="date" value="${todayStr()}" onchange="refreshPermitNo()"></div>
+      <div class="field"><label>발행일</label><input id="p-issue" type="date" value="${todayStr()}"></div>
       <div class="field"><label>작업책임자(팀/직책/성명)</label><input id="p-chief" placeholder="예: 생산1팀/반장/홍길동"></div>
     </div>
     <div class="grid cols-2">
-      <div class="field"><label>공정명</label><input id="p-process" placeholder="예: 배관 정비"></div>
+      <div class="field"><label>공정명</label><select id="p-process"><option value="">선택하세요</option><option value="#1호 태화하이드로젠파워">#1호 태화하이드로젠파워</option><option value="#2호 태화하이드로젠파워">#2호 태화하이드로젠파워</option><option value="#1호 울산에너루트">#1호 울산에너루트</option><option value="#2호 울산에너루트">#2호 울산에너루트</option><option value="#3호 울산에너루트">#3호 울산에너루트</option></select></div>
       <div class="field"><label>설비명</label><input id="p-equip" placeholder="예: 2호기 스팀배관"></div>
     </div>
     <div class="field"><label>작업내용</label><textarea id="p-content" placeholder="작업 내용을 입력하세요"></textarea></div>
     <div class="grid cols-3">
-      <div class="field"><label>작업시간(시작~종료)</label><div style="display:flex; gap:6px;"><input id="p-tstart" type="time"><input id="p-tend" type="time"></div></div>
-      <div class="field"><label>작업완료 / 연장시간</label><div style="display:flex; gap:6px;"><input id="p-tcomplete" type="time"><input id="p-textend" type="time"></div></div>
-      <div class="field"><label>연장 승인자</label><input id="p-textend-approver" placeholder="성명"></div>
+      <div class="field"><label>작업시간(시작~종료) <span style="font-size:10.5px;color:var(--text-muted);font-weight:400;">(10분 단위)</span></label><div style="display:flex; gap:6px;"><input id="p-tstart" type="time" step="600"><input id="p-tend" type="time" step="600"></div></div>
+      <div class="field"><label>작업완료 / 연장시간 <span style="font-size:10.5px;color:var(--text-muted);font-weight:400;">(출력 후 수기)</span></label><div style="display:flex; gap:6px;"><input id="p-tcomplete" type="time" disabled style="background:var(--surface-2,#f4f5f7);"><input id="p-textend" type="time" disabled style="background:var(--surface-2,#f4f5f7);"></div></div>
+      <div class="field"><label>연장 승인자 <span style="font-size:10.5px;color:var(--text-muted);font-weight:400;">(출력 후 수기)</span></label><input id="p-textend-approver" placeholder="출력 후 수기로 기재" disabled style="background:var(--surface-2,#f4f5f7);"></div>
     </div>
   </div>
 
@@ -458,50 +456,19 @@ function permitPanel(){
   <div class="card" id="permit-gas-card" style="display:none;">
     <h3><span class="bar"></span>가스농도 측정표</h3>
     <div id="permit-gas-area"></div>
-    <button class="btn secondary small" style="margin-top:8px;" onclick="addGasRow()">+ 측정 추가</button>
-    <p style="font-size:11.5px; color:var(--text-muted); margin-top:8px;">적정공기: O2 18~23.5% · CO2 15,000ppm 미만 · CO 30ppm 미만 · H2S 10ppm 미만 · 가연성 0% (측정주기: 화기 2시간, 입조 4시간)</p>
+    <p style="font-size:11.5px; color:var(--text-muted); margin-top:8px;">적정공기: O2 18~23.5% · CO2 1.5Vol% 미만 · CO 30ppm 미만 · H2S 10ppm 미만 · 가연성 0% (측정주기: 화기 2시간, 입조 4시간)</p>
   </div>
 
   <div class="card">
     <h3><span class="bar"></span>안전보호구 / 특별안전지시사항</h3>
     <div id="permit-ppe-area" style="display:flex; flex-wrap:nowrap; align-items:center; gap:18px; overflow-x:auto; padding-bottom:4px; margin-bottom:12px;"></div>
     <div class="field"><label>특별안전지시사항</label><textarea id="p-special" placeholder="추가 지시사항을 입력하세요"></textarea></div>
-
-    <div style="border-top:1px solid var(--border); margin-top:16px; padding-top:16px;">
-      <div style="border:1px solid var(--border); border-radius:8px; overflow:hidden; display:grid; grid-template-columns:1fr 1fr;">
-        <div style="border-right:1px solid var(--border);">
-          <div style="background:#F6F3EC; padding:7px 10px; font-size:12.5px; font-weight:700;">작업자 준수사항</div>
-          <ol style="list-style:none; padding:10px 12px; margin:0; display:grid; gap:5px;">
-            <li style="font-size:12.5px; color:var(--text-main);">① 지정구역 외 작업금지</li>
-            <li style="font-size:12.5px; color:var(--text-main);">② 허가내용과 다른 작업금지</li>
-            <li style="font-size:12.5px; color:var(--text-main);">③ 비상감시자 부재시 작업금지</li>
-            <li style="font-size:12.5px; color:var(--text-main);">④ 작업내용 변경시 허가부서에 통보</li>
-            <li style="font-size:12.5px; color:var(--text-main);">⑤ 특별지시사항 준수</li>
-            <li style="font-size:12.5px; color:var(--text-main);">⑥ 작업종료 후 정리정돈 철저</li>
-          </ol>
-        </div>
-        <div>
-          <div style="background:#F6F3EC; padding:7px 10px; font-size:12.5px; font-weight:700;">작업허가서, JSA 교육 이수 및 안전보호구 착용 확인</div>
-          <div style="padding:10px 12px;">
-            <textarea id="p-permit-edu" placeholder="예: ① 감시자(신호수) : 홍길동" style="min-height:80px;"></textarea>
-            <table style="margin-top:10px;">
-              <tr>
-                <th style="width:60px;">업체명</th>
-                <td><input id="p-company" placeholder="업체명 입력"></td>
-              </tr>
-              <tr>
-                <th style="width:60px;">소장</th>
-                <td><input id="p-siteManager" placeholder="소장 성명"></td>
-              </tr>
-              <tr>
-                <th style="width:60px;">연락처</th>
-                <td><input id="p-contact" placeholder="연락처 입력"></td>
-              </tr>
-            </table>
-          </div>
-        </div>
-      </div>
+    <div class="grid cols-3" style="margin-top:12px;">
+      <div class="field"><label>업체명(협력업체)</label><input id="p-company" placeholder="업체명"></div>
+      <div class="field"><label>소장</label><input id="p-siteManager" placeholder="소장 성명"></div>
+      <div class="field"><label>연락처</label><input id="p-contact" placeholder="연락처"></div>
     </div>
+
   </div>
 
   <div class="card">
@@ -516,7 +483,7 @@ function permitPanel(){
       <div class="field"><label>최종확인 30분후(성명)</label><input id="p-finalCheck" readonly></div>
     </div>
     <div class="grid cols-2">
-      <div class="field"><label>최종승인시간</label><input id="p-finalApproveTime" type="time"></div>
+      <div class="field"><label>최종승인시간 <span style="font-size:10.5px;color:var(--text-muted);font-weight:400;">(출력 후 수기)</span></label><input id="p-finalApproveTime" type="time" disabled style="background:var(--surface-2,#f4f5f7);"></div>
     </div>
     <div style="display:flex; gap:8px;">
       <button class="btn" onclick="addPermit()">허가서 저장</button>
@@ -689,7 +656,7 @@ function renderPermitItemsArea(){
             ? it.name.replace('( )', `(<input type="text" data-cat="${cat}" data-idx="${i}" data-field="fill" value="${(it.fill||'').replace(/"/g,'&quot;')}" placeholder="장비명 입력" style="width:110px; padding:2px 6px; margin:0 2px; font-size:11.5px; display:inline-block;">)`)
             : it.name}</span>
           <label style="display:flex; align-items:center; gap:3px; font-size:10.5px; color:var(--text-muted); cursor:pointer;"><input type="checkbox" data-cat="${cat}" data-idx="${i}" data-field="action" ${it.action?'checked':''}>조치</label>
-          <label style="display:flex; align-items:center; gap:3px; font-size:10.5px; color:var(--text-muted); cursor:pointer;"><input type="checkbox" class="chk-circle" data-cat="${cat}" data-idx="${i}" data-field="confirm" ${it.confirm?'checked':''}>확인</label>
+          <label title="출력 후 현장에서 수기 체크" style="display:flex; align-items:center; gap:3px; font-size:10.5px; color:var(--text-muted); cursor:not-allowed; opacity:.45;"><input type="checkbox" class="chk-circle" disabled>확인</label>
         </div>`).join('')}
     </div>`).join('') + `</div>`;
   el.addEventListener('change', e => {
@@ -704,20 +671,20 @@ function renderPermitItemsArea(){
 function renderGasArea(){
   const el = $('#permit-gas-area'); if(!el) return;
   if(draftGas.length === 0){ el.innerHTML = ''; return; }
-  el.innerHTML = `<table><thead><tr><th>점검장소</th><th>측정시간</th><th>O2%</th><th>CO ppm</th><th>CO2 ppm</th><th>H2S ppm</th><th>H2 ppm</th><th>측정자</th><th>비고</th><th></th></tr></thead><tbody>
+  el.innerHTML = `<table><thead><tr><th>점검장소</th><th>측정시간</th><th>O2%</th><th>CO ppm</th><th>CO2 Vol%</th><th>H2S ppm</th><th>H2 ppm</th><th>측정자</th><th>비고</th></tr></thead><tbody>
   ${draftGas.map((r,i) => `<tr>
-    <td><input data-i="${i}" data-f="place" value="${r.place}" style="min-width:90px;"></td>
-    <td><input type="time" data-i="${i}" data-f="time" value="${r.time}"></td>
-    <td><input data-i="${i}" data-f="o2" value="${r.o2}" style="width:55px;"></td>
-    <td><input data-i="${i}" data-f="co" value="${r.co}" style="width:55px;"></td>
-    <td><input data-i="${i}" data-f="co2" value="${r.co2}" style="width:60px;"></td>
-    <td><input data-i="${i}" data-f="h2s" value="${r.h2s}" style="width:55px;"></td>
-    <td><input data-i="${i}" data-f="h2" value="${r.h2}" style="width:55px;"></td>
-    <td><input data-i="${i}" data-f="measurer" value="${r.measurer}" style="width:70px;"></td>
-    <td><input data-i="${i}" data-f="note" value="${r.note}" style="min-width:70px;"></td>
-    <td><button class="icon-btn" onclick="removeGasRow('${r.id}')">✕</button></td>
+    <td><input disabled value="" style="min-width:90px; background:var(--surface-2,#f1f2f4); color:#9aa0a6;"></td>
+    <td><input disabled value="" style="width:80px; background:var(--surface-2,#f1f2f4); color:#9aa0a6;"></td>
+    <td><input disabled value="" style="width:55px; background:var(--surface-2,#f1f2f4); color:#9aa0a6;"></td>
+    <td><input disabled value="" style="width:55px; background:var(--surface-2,#f1f2f4); color:#9aa0a6;"></td>
+    <td><input disabled value="" style="width:60px; background:var(--surface-2,#f1f2f4); color:#9aa0a6;"></td>
+    <td><input disabled value="" style="width:55px; background:var(--surface-2,#f1f2f4); color:#9aa0a6;"></td>
+    <td><input disabled value="" style="width:55px; background:var(--surface-2,#f1f2f4); color:#9aa0a6;"></td>
+    <td><input disabled value="" style="width:70px; background:var(--surface-2,#f1f2f4); color:#9aa0a6;"></td>
+    <td><input disabled value="" style="min-width:70px; background:var(--surface-2,#f1f2f4); color:#9aa0a6;"></td>
   </tr>`).join('')}
-  </tbody></table>`;
+  </tbody></table>
+  <p style="font-size:11.5px; color:var(--text-muted); margin-top:6px;">※ 가스농도 측정표는 비활성(회색) 상태이며, 출력 후 현장에서 수기로 기재합니다.</p>`;
   el.addEventListener('input', e => {
     const inp = e.target.closest('input[data-f]'); if(!inp) return;
     draftGas[+inp.dataset.i][inp.dataset.f] = inp.value;
@@ -742,6 +709,7 @@ document.addEventListener('keydown', function(e){
     e.preventDefault();
     window.__adminMode = !window.__adminMode;
     try{ renderPermits(); }catch(_){}
+    try{ renderNearmiss(); }catch(_){}
     try{ toast(window.__adminMode ? '관리 메뉴 표시 ON' : '관리 메뉴 숨김'); }catch(_){}
   }
 });
@@ -799,8 +767,8 @@ function collectDraftPermit(){
     tstart: $('#p-tstart').value, tend: $('#p-tend').value, tcomplete: $('#p-tcomplete').value,
     textend: $('#p-textend').value, textendApprover: $('#p-textend-approver').value.trim(),
     items: draftItems, gas: draftGas, ppe: draftPpe,
-    special: $('#p-special').value.trim(), permitEdu: $('#p-permit-edu').value.trim(),
-    company: $('#p-company').value.trim(), siteManager: $('#p-siteManager').value.trim(), contact: $('#p-contact').value.trim(),
+    special: $('#p-special').value.trim(), permitEdu: '',
+    company: $('#p-company') ? $('#p-company').value.trim() : '', siteManager: $('#p-siteManager') ? $('#p-siteManager').value.trim() : '', contact: $('#p-contact') ? $('#p-contact').value.trim() : '',
     issuer: $('#p-issuer').value.trim(), approver: $('#p-approver').value.trim(),
     safetyCheck: $('#p-safetyCheck').value.trim(), siteChief: $('#p-siteChief').value.trim(), finalCheck: $('#p-finalCheck').value.trim(),
     finalApproveTime: $('#p-finalApproveTime') ? $('#p-finalApproveTime').value : '',
@@ -811,20 +779,12 @@ window.resetPermitForm = function(){
   ['p-no','p-dept','p-chief','p-process','p-equip','p-content','p-tstart','p-tend','p-tcomplete','p-textend','p-textend-approver','p-special','p-permit-edu','p-company','p-siteManager','p-contact','p-issuer','p-approver','p-safetyCheck','p-siteChief','p-finalCheck','p-finalApproveTime'].forEach(id => { const e = document.getElementById(id); if(e) e.value=''; });
   const issueEl = document.getElementById('p-issue'); if(issueEl) issueEl.value = todayStr();
   window.onPermitTypeChange();
-  refreshPermitNo();
   toast('입력값이 초기화되었습니다');
 };
 window.addPermit = async function(){
   const draft = collectDraftPermit();
   if(!draft.process && !draft.content){ toast('공정명 또는 작업내용을 입력해 주세요'); return; }
-  draft.no = nextPermitNo(draft.issueDate);  // 저장 시점 기준 순차 자동부여(중복 방지)
-  // 이 번호를 '영구 소비' 처리 → 삭제/새로고침 후에도 재사용되지 않음
-  {
-    const dkey = (draft.issueDate && draft.issueDate.length >= 10) ? draft.issueDate.slice(0,10) : todayStr();
-    const usedSeq = parseInt(draft.no.slice(draft.no.lastIndexOf('-') + 1), 10) || 0;
-    permitSeq[dkey] = Math.max(parseInt(permitSeq[dkey], 10) || 0, usedSeq);
-    await storeSet('permitSeq', permitSeq);
-  }
+  draft.no = '';  // 허가번호는 출력 후 수기 기재
   const newPermit = {
     id: uid(), status: '작성완료', submitted: false, ...draft,
     items: JSON.parse(JSON.stringify(draftItems)),
@@ -842,8 +802,7 @@ window.addPermit = async function(){
   }
   ['p-no','p-dept','p-chief','p-process','p-equip','p-content','p-tstart','p-tend','p-tcomplete','p-textend','p-textend-approver','p-special','p-permit-edu','p-company','p-siteManager','p-contact','p-issuer','p-approver','p-safetyCheck','p-siteChief','p-finalCheck','p-finalApproveTime'].forEach(id => { const e = document.getElementById(id); if(e) e.value=''; });
   window.onPermitTypeChange();
-  refreshPermitNo();
-  renderPermits(); toast(`허가서 저장 (허가번호 ${draft.no})${autoMsg}`);
+  renderPermits(); toast(`허가서가 저장되었습니다${autoMsg}`);
 };
 window.removePermit = async function(id){
   permits = permits.filter(x=>x.id!==id);
@@ -1012,7 +971,7 @@ function buildPrintHTML(p){
         } else if(e.type === 'subhead'){
           rows += `<td class="pf-subhead">항 목</td><td class="pf-subhead pf-center">조치</td><td class="pf-subhead pf-center">확인</td>`;
         } else {
-          rows += `<td class="pf-item-name">${no(e.idx)} ${itemNameFilled(e.it)}</td><td class="pf-center">${checkGlyph(e.it.action)}</td><td class="pf-center">${checkGlyphCircle(e.it.confirm)}</td>`;
+          rows += `<td class="pf-item-name">${no(e.idx)} ${itemNameFilled(e.it)}</td><td class="pf-center">${checkGlyph(e.it.action)}</td><td class="pf-center">○</td>`;
         }
       }
       rows += '</tr>';
@@ -1033,20 +992,23 @@ function buildPrintHTML(p){
   if(p.doctype === 'general'){
     itemsHTML =
       buildBlock([['기계 작업'], ['전기/계기 작업'], ['중장비 작업']]) +
-      buildBlock([['고소 작업'], ['굴착 작업','보온 작업'], ['기타 점검 사항(공통)','방사선 작업']]);
+      buildBlock([['굴착 작업','방사선 작업'], ['고소 작업'], ['기타 점검 사항(공통)']]);
   } else {
     itemsHTML =
       buildBlock([['화기 작업'], ['제한공간 출입 작업'], ['고소 작업','기타 점검 사항(공통)']]);
   }
   const gasCell = (val, unit) => `<div class="pf-gas-cell"><span>${val||''}</span><span class="u">${unit}</span></div>`;
   // 빈 측정행도 양식처럼 최소 7행 보이도록 채운다
-  const gasRows = (p.gas||[]).slice();
-  while(gasRows.length < 7) gasRows.push({});
+  // 가스농도 측정표는 출력 후 수기 기재 → 항상 빈 7행으로 출력
+  const gasRows = [{},{},{},{},{},{}];
   const gasHTML = p.doctype === 'fire' ? `
     <table class="pf-table pf-gas-table"><thead><tr><th>점검장소</th><th>측정시간</th><th>O2</th><th>CO</th><th>CO2</th><th>H2S</th><th>H2</th><th>측정자</th><th>비고</th></tr></thead><tbody>
-    ${gasRows.map(r=>`<tr><td>${r.place||''}</td><td>${r.time||''}</td><td>${gasCell(r.o2,'%')}</td><td>${gasCell(r.co,'ppm')}</td><td>${gasCell(r.co2,'ppm')}</td><td>${gasCell(r.h2s,'ppm')}</td><td>${gasCell(r.h2,'ppm')}</td><td>${r.measurer?stampRight(r.measurer):'<span style="float:right;">(인)</span>'}</td><td>${r.note||''}</td></tr>`).join('')}
+    ${gasRows.map(r=>`<tr><td>${r.place||''}</td><td>${r.time||''}</td><td>${gasCell(r.o2,'%')}</td><td>${gasCell(r.co,'ppm')}</td><td>${gasCell(r.co2,'Vol%')}</td><td>${gasCell(r.h2s,'ppm')}</td><td>${gasCell(r.h2,'ppm')}</td><td>${r.measurer?stampRight(r.measurer):'<span style="float:right;">(인)</span>'}</td><td>${r.note||''}</td></tr>`).join('')}
     </tbody></table>
-    <div class="pf-note">▶ 적정 공기 : 산소 :18%~23.5%, CO2 : 15,000ppm 미만, CO : 30ppm 미만, H2S : 10ppm 미만, H2 : 10ppm미만 &nbsp;&nbsp; ▶ 측정 주기 : 화기-4시간, 입조-2시간</div>` : '';
+    <table class="pf-table pf-air-table">
+      <tr><th style="width:15%;">적정 공기</th><td class="pf-air-cell">산소 : 18%~23.5% &nbsp;·&nbsp; CO2 : 1.5Vol% 미만 &nbsp;·&nbsp; CO : 30ppm 미만 &nbsp;·&nbsp; H2S : 10ppm 미만 &nbsp;·&nbsp; H2 : 10ppm 미만</td></tr>
+      <tr><th>측정 주기</th><td class="pf-air-cell">화기 - 4시간 &nbsp;·&nbsp; 입조 - 2시간</td></tr>
+    </table>` : '';
   const CIRCLED = ['①','②','③','④','⑤','⑥','⑦','⑧','⑨'];
   const ppeGridHTML = `<div class="pf-ppe-grid">${PPE_LIST.map((name,i) => `<div>${CIRCLED[i]} ${name} ${checkGlyphCircle(p.ppe && p.ppe[name])}</div>`).join('')}<div>${CIRCLED[PPE_LIST.length]} 기타( ${p.ppe && p.ppe.etc ? p.ppe.etc : ''} )</div></div>`;
   const eduText = (p.permitEdu || '').replace(/\n/g, '<br>');
@@ -1069,7 +1031,7 @@ function buildPrintHTML(p){
       </tr>
     </table>`;
   return `
-  <div class="pf-form">
+  <div class="pf-form${p.doctype==='fire'?' pf-fire':''}">
     <div class="pf-title">${docTypeLabel(p.doctype)}</div>
     <table class="pf-table pf-headtable">
       <tr><th>허가번호</th><td>${p.no||''}</td><th>발행부서</th><td>${p.dept||''}</td><th>발행일</th><td>${p.issueDate||''}</td></tr>
@@ -1077,7 +1039,6 @@ function buildPrintHTML(p){
     <table class="pf-table pf-info">
       <tr><th style="width:80px;">공정명</th><td>${p.process||''}</td><th style="width:80px;">설비명</th><td>${p.equip||''}</td></tr>
       <tr><th>작업내용</th><td colspan="3">${p.content||''}</td></tr>
-      <tr><th>작업시간</th><td>${p.tstart||''} ~ ${p.tend||''}</td><th>연장시간</th><td>${p.textend||''}<br>${stampRight('연장 승인 : ' + (p.textendApprover||''))}</td></tr>
     </table>
     <div class="pf-section-title pf-closed">안전 조치 요구 사항 ( 발급자 조치사항 □, 작업자 확인사항 ○ )</div>
     ${itemsHTML}
@@ -1086,8 +1047,7 @@ function buildPrintHTML(p){
       <tr><td style="vertical-align:top;">${ppeGridHTML}</td><td style="vertical-align:top;">${p.special || ''}</td></tr>
     </table>
     ${gasHTML}
-    ${rulesHTML}
-    ${firePrintSign(p)}
+    ${permitSignBlock(p)}
   </div>`;
 }
 // 화기/제한공간 양식 전용 서명란 (팀명·직책·성명 + 최종승인/안전확인/작업완료)
@@ -1110,10 +1070,47 @@ function firePrintSign(p){
       </tr>
     </table>`;
 }
+function permitSignBlock(p){
+  const hm = '<span class="pf-fill"></span>시 <span class="pf-fill"></span>분';
+  const nm = (v) => v ? v : '';
+  const cp = (p.chief||'').split('/');
+  const team = (cp[0]||'').trim(), pos = (cp[1]||'').trim(), nme = (cp[2]||'').trim();
+  const sigH = 108;   // 작업자 서명란 높이 (일반·화기 동일)
+  return `
+    <table class="pf-table" style="table-layout:fixed; margin-bottom:5px;">
+      <tr><td colspan="3" style="font-weight:700; font-size:10.5px; background:#F0F0F0;">▶ TBM 교육이수 작업자 서명</td></tr>
+      <tr>
+        <td style="width:33.33%;">업체명 : ${nm(p.company)}</td>
+        <td style="width:33.33%;">소장 : ${nm(p.siteManager)}</td>
+        <td style="width:33.34%;">연락처 : ${nm(p.contact)}</td>
+      </tr>
+      <tr><td colspan="3" style="font-size:9.5px;">- 안전작업허가서와 JSA의 위험요인 및 안전대책에 대해 교육을 받았으며, 작업 전 안전조치 사항을 이행하겠습니다. (비상대피로 교육 포함)</td></tr>
+      <tr><td colspan="3" style="font-size:10px;">감시자(신호수) : <span class="pf-fill" style="width:150px;"></span></td></tr>
+      <tr><td colspan="3" style="height:${sigH}px; vertical-align:top; font-size:9px; color:#777;">작업자 서명 &nbsp;&nbsp;※ 작업 전 TBM 교육 이수 후 작업자가 직접 서명</td></tr>
+    </table>
+    <table class="pf-table pf-sign" style="table-layout:fixed;">
+      <tr>
+        <th style="width:11%;">작업책임자</th><td style="width:39%;">팀명 : ${team} &nbsp; 직책 : ${pos} &nbsp; 성명 : ${nme} <span style="float:right;">(인)</span></td>
+        <th style="width:11%;">작업완료</th><td style="width:39%;">완료시간 : ${hm}, 작업팀 : <span style="float:right;">(인)</span></td>
+      </tr>
+      <tr>
+        <th>발 급 자</th><td>발급시간 : ${hm} &nbsp; 성명 : ${nm(p.issuer)} <span style="float:right;">(인)</span></td>
+        <th>안전 확인</th><td>점검시간 : ${hm} , 안 전 : <span style="float:right;">(인)</span></td>
+      </tr>
+      <tr>
+        <th>승 인 자</th><td>승인시간 : ${hm} &nbsp; 성명 : ${nm(p.approver)} <span style="float:right;">(인)</span></td>
+        <th>작 업 시 간</th><td>${hm} &nbsp;~&nbsp; ${hm}</td>
+      </tr>
+      <tr>
+        <th>연장 승인</th><td>승인시간 : ${hm} &nbsp; 성명 : <span style="float:right;">(인)</span></td>
+        <th>연 장 시 간</th><td>${hm} &nbsp;~&nbsp; ${hm}</td>
+      </tr>
+    </table>`;
+}
 const PRINT_CSS = `
 *{box-sizing:border-box;}
 body{ margin:0; font-family:'Malgun Gothic', -apple-system, sans-serif; color:#000; }
-.pf-form{ font-size:11px; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+.pf-form{ font-size:11px; padding-top:8px; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
 .pf-title{ text-align:center; font-size:19px; font-weight:800; padding:4px 0 10px; letter-spacing:1px; }
 .pf-headtable th{ background:#F0F0F0; width:11%; }
 .pf-table{ width:100%; border-collapse:collapse; margin-bottom:6px; table-layout:fixed; }
@@ -1191,26 +1188,37 @@ body{ margin:0; font-family:'Malgun Gothic', -apple-system, sans-serif; color:#0
 .pf-box{ border:1px solid #000; padding:6px 8px; min-height:30px; margin-bottom:6px; font-size:10.5px; }
 .pf-ppe{ border:1px solid #000; padding:6px 8px; font-size:10.5px; margin-bottom:6px; }
 .pf-sign th{ background:#F0F0F0; width:15%; }
+.pf-sign td, .pf-sign th{ height:24px; vertical-align:middle; }
+/* 화기/제한공간 전용: 서명칸을 키운 만큼 각 행 높이를 조금씩 줄여 A4 한 장에 맞춤 */
+.pf-fire .pf-grid9 td, .pf-fire .pf-grid9 th{ height:14px; padding:1px 5px; }
+.pf-fire .pf-gas-table td, .pf-fire .pf-gas-table th{ padding:1px 4px; }
+.pf-fire .pf-sign td, .pf-fire .pf-sign th{ height:19px; }
+.pf-fire .pf-gas-table tbody td{ height:13px; }
+.pf-fire .pf-air-table th, .pf-fire .pf-air-table td{ padding:1px 8px; }
 .pf-note{ font-size:9.5px; color:#333; margin-bottom:6px; border:1px solid #000; border-top:none; padding:3px 8px; }
-@page{ size:A4; margin:0.5mm 0.5mm 0mm 0.5mm; }
+.pf-air-table{ border-top:none !important; margin-bottom:6px; table-layout:fixed; }
+.pf-air-table th{ background:#F0F0F0; text-align:center; font-size:9.5px; vertical-align:middle; }
+.pf-air-table td.pf-air-cell{ font-size:9.5px; text-align:left; padding:3px 8px; white-space:nowrap; }
+@page{ size:A4; margin:10mm; }
 `;
 
 /* 아티팩트 미리보기(샌드박스 iframe) 안에서는 window.print()가 차단될 수 있으므로,
    인쇄 내용을 새 창으로 열어 그 창에서 인쇄한다. */
 function printDocHTML(css, bodyHTML){
   return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>인쇄</title><style>${css || PRINT_CSS}
-    html, body{ margin:0; padding:0; }
-    body{ display:flex; justify-content:center; }
+    @page{ size:A4; margin:0; }
+    html, body{ margin:0; }
+    body{ padding:10mm 8mm; box-sizing:border-box; display:flex; justify-content:center; }
     #print-root{ transform-origin:top center; }
-    @media print{ html, body{ width:210mm; } }
+    @media print{ html, body{ width:auto; } }
   </style></head><body><div id="print-root">${bodyHTML}</div><script>
     (function(){
       function fitAndPrint(){
         var root = document.getElementById('print-root');
         // A4 인쇄 가능 폭으로 먼저 고정 후 높이를 재어 한 장에 맞춰 축소한다.
         var MM = 96/25.4;
-        var availW = (210 - 1) * MM;     // A4 폭 - 좌우 여백
-        var availH = (297 - 0.5) * MM;   // A4 높이 - 상하 여백
+        var availW = (210 - 16) * MM;    // A4 폭 - 좌우 여백 8mm
+        var availH = (297 - 20) * MM;    // A4 높이 - 상하 여백 10mm
         root.style.width = availW + 'px';
         root.style.zoom = '';
         var natH = root.scrollHeight, natW = root.scrollWidth;
@@ -2903,11 +2911,241 @@ function renderHazards(){
 }
 
 /* ============ 초기화 ============ */
+/* ============ 아차사고·잠재위험 개선 결과서 ============ */
+let nearmisses = [];
+let nearmissSubmitUrl = '';
+const NEARMISS_RISKS = ['전도','끼임','충돌','낙하','추락','감전','절단'];
+let nmPhotoData = { before:'', after:'' };
+
+window.nmPhoto = function(which, input){
+  const f = input.files && input.files[0];
+  if(!f){ nmPhotoData[which]=''; return; }
+  const rd = new FileReader();
+  rd.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const MAX = 1280;
+      let w = img.width, h = img.height;
+      if(w > MAX || h > MAX){ const s = Math.min(MAX/w, MAX/h); w = Math.round(w*s); h = Math.round(h*s); }
+      try{
+        const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+        cv.getContext('2d').drawImage(img, 0, 0, w, h);
+        nmPhotoData[which] = cv.toDataURL('image/jpeg', 0.72);
+      }catch(e){ nmPhotoData[which] = rd.result; }
+    };
+    img.onerror = () => { nmPhotoData[which] = rd.result; };
+    img.src = rd.result;
+  };
+  rd.readAsDataURL(f);
+};
+
+function nearmissPanel(){
+  return `
+  <div class="card">
+    <h3><span class="bar"></span>아차사고 · 잠재위험 개선 결과서 작성</h3>
+    <div class="grid cols-2">
+      <div class="field"><label>구분</label>
+        <select id="nm-gubun"><option value="아차사고">아차사고</option><option value="잠재위험">잠재위험</option></select></div>
+      <div class="field"><label>발생일시</label><input id="nm-datetime" type="datetime-local"></div>
+    </div>
+    <div class="grid cols-2">
+      <div class="field"><label>발생장소</label><input id="nm-place" placeholder="예: 수소공급시설 배관 구역"></div>
+      <div class="field"><label>시급성(심각도)</label>
+        <select id="nm-severity"><option value="">선택</option><option value="상">상</option><option value="중">중</option><option value="하">하</option></select></div>
+    </div>
+    <div class="field"><label>위험구분</label>
+      <div style="display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center;">
+        ${NEARMISS_RISKS.map(x=>`<label style="display:inline-flex; align-items:center; gap:4px; font-weight:400;"><input type="checkbox" data-nm-risk="${x}">${x}</label>`).join('')}
+        <label style="display:inline-flex; align-items:center; gap:4px; font-weight:400;"><input type="checkbox" data-nm-risk="기타">기타</label>
+        <input id="nm-risk-etc" placeholder="기타 내용" style="width:140px;">
+      </div></div>
+    <div class="field"><label>발생 내용</label><textarea id="nm-content" rows="3" style="width:100%; resize:vertical;"></textarea></div>
+    <div class="field"><label>원인 분석 (발생 원인)</label><textarea id="nm-cause" rows="2" style="width:100%; resize:vertical;"></textarea></div>
+    <div class="grid cols-2">
+      <div class="field"><label>개선일(예정일)</label><input id="nm-improve-date" type="date"></div>
+      <div class="field"><label>&nbsp;</label><div style="font-size:11.5px; color:var(--text-muted); padding-top:8px;">※ 사진은 인쇄물에만 포함(OneDrive 미전송)</div></div>
+    </div>
+    <div class="field"><label>개선 조치 (예정사항 등)</label><textarea id="nm-action" rows="2" style="width:100%; resize:vertical;"></textarea></div>
+    <div class="grid cols-2">
+      <div class="field"><label>발생 사진 (개선 전)</label><input type="file" accept="image/*" onchange="nmPhoto('before', this)"></div>
+      <div class="field"><label>개선 사진 (개선 후)</label><input type="file" accept="image/*" onchange="nmPhoto('after', this)"></div>
+    </div>
+    <div class="field"><label>개선 후 확인 결과</label><textarea id="nm-result" rows="2" style="width:100%; resize:vertical;"></textarea></div>
+    <div class="field"><label>재발방지 대책</label><textarea id="nm-prevention" rows="2" style="width:100%; resize:vertical;"></textarea></div>
+    <div class="grid cols-2">
+      <div class="field"><label>작성자</label><input id="nm-writer" placeholder="성명"></div>
+      <div class="field"><label>확인자 (팀장)</label><input id="nm-confirmer" placeholder="성명"></div>
+    </div>
+    <div style="margin-top:12px; display:flex; gap:8px;">
+      <button class="btn" onclick="saveNearmiss()">결과서 저장</button>
+      <button class="btn secondary" onclick="resetNearmissForm()">입력값 초기화</button>
+    </div>
+  </div>
+  <div class="card">
+    <h3><span class="bar"></span>발굴 현황</h3>
+    <div id="nearmiss-list"></div>
+    <div id="nearmiss-admin" style="margin-top:12px; display:none;">
+      <button class="btn secondary small" onclick="configureNearmissUrl()">⚙ 제출(OneDrive) 설정</button>
+      <div id="nearmiss-submit-status" style="margin-top:8px; font-size:11.5px; color:var(--text-muted);"></div>
+    </div>
+  </div>`;
+}
+
+function collectNearmiss(){
+  const risk = [];
+  document.querySelectorAll('[data-nm-risk]').forEach(cb=>{ if(cb.checked) risk.push(cb.dataset.nmRisk); });
+  const g = id => { const e=document.getElementById(id); return e ? e.value.trim() : ''; };
+  const v = id => { const e=document.getElementById(id); return e ? e.value : ''; };
+  return {
+    gubun: v('nm-gubun') || '아차사고',
+    datetime: v('nm-datetime'),
+    place: g('nm-place'),
+    severity: v('nm-severity'),
+    risk, riskEtc: g('nm-risk-etc'),
+    content: g('nm-content'),
+    cause: g('nm-cause'),
+    improveDate: v('nm-improve-date'),
+    action: g('nm-action'),
+    result: g('nm-result'),
+    prevention: g('nm-prevention'),
+    writer: g('nm-writer'),
+    confirmer: g('nm-confirmer'),
+    photoBefore: nmPhotoData.before || '',
+    photoAfter: nmPhotoData.after || '',
+  };
+}
+
+const NM_FORM_IDS = ['nm-datetime','nm-place','nm-risk-etc','nm-content','nm-cause','nm-improve-date','nm-action','nm-result','nm-prevention','nm-writer','nm-confirmer'];
+function clearNearmissForm(){
+  NM_FORM_IDS.forEach(id=>{ const e=document.getElementById(id); if(e) e.value=''; });
+  document.querySelectorAll('[data-nm-risk]').forEach(cb=>cb.checked=false);
+  const gs=document.getElementById('nm-gubun'); if(gs) gs.value='아차사고';
+  const sv=document.getElementById('nm-severity'); if(sv) sv.value='';
+  nmPhotoData={before:'',after:''};
+  document.querySelectorAll('#panel-nearmiss input[type=file]').forEach(f=>f.value='');
+}
+window.resetNearmissForm = function(){
+  if(!confirm('작성 중인 내용을 모두 초기화할까요?')) return;
+  clearNearmissForm();
+  toast('입력값이 초기화되었습니다');
+};
+
+function nmStripB64(d){ const i=(d||'').indexOf('base64,'); return i>=0 ? d.slice(i+7) : ''; }
+function nmSafeName(r){ const dt=(r.datetime||'').replace(/[^0-9]/g,''); const pl=(r.place||'').replace(/[^0-9a-zA-Z가-힣]/g,'').slice(0,12); return (dt||'nodate')+'_'+(pl||'noplace'); }
+function nearmissToRow(r){
+  return {
+    구분: r.gubun||'', 발생장소: r.place||'', 발생일시: (r.datetime||'').replace('T',' '),
+    위험구분: (r.risk||[]).join(', ') + (r.riskEtc ? ` / 기타:${r.riskEtc}` : ''),
+    발생내용: r.content||'', 발생원인: r.cause||'', 개선예정일: r.improveDate||'',
+    시급성: r.severity||'', 개선조치: r.action||'', 개선후확인결과: r.result||'',
+    재발방지대책: r.prevention||'', 작성자: r.writer||'', 확인자: r.confirmer||'',
+    제출시각: new Date().toISOString(),
+    사진1: nmStripB64(r.photoBefore), 사진2: nmStripB64(r.photoAfter), 파일기준명: nmSafeName(r),
+  };
+}
+async function sendNearmissRow(r){
+  if(!nearmissSubmitUrl) return false;
+  try{
+    await fetch(nearmissSubmitUrl, { method:'POST', mode:'no-cors', headers:{'Content-Type':'application/json'}, body: JSON.stringify(nearmissToRow(r)) });
+    r.submitted = true; r.submittedAt = new Date().toISOString();
+    return true;
+  }catch(e){ return false; }
+}
+
+window.saveNearmiss = async function(){
+  const d = collectNearmiss();
+  if(!d.content && !d.place){ toast('발생장소 또는 발생 내용을 입력해 주세요'); return; }
+  const rec = { id: uid(), submitted:false, createdAt:new Date().toISOString(), ...d };
+  nearmisses.push(rec);
+  await storeSet('nearmisses', nearmisses);
+  let msg='';
+  if(nearmissSubmitUrl){ const ok=await sendNearmissRow(rec); await storeSet('nearmisses', nearmisses); msg = ok ? ' · OneDrive 전송됨 ✅' : ' · 전송 실패 ⚠'; }
+  clearNearmissForm();
+  renderNearmiss();
+  toast(`결과서 저장 완료${msg}`);
+};
+window.removeNearmiss = async function(id){
+  nearmisses = nearmisses.filter(x=>x.id!==id);
+  await storeSet('nearmisses', nearmisses); renderNearmiss();
+};
+window.configureNearmissUrl = async function(){
+  const v = prompt('아차사고발굴 결과서를 OneDrive 엑셀에 저장할 Power Automate URL을 붙여넣으세요.\n(안전작업허가서와는 별도의 흐름/엑셀이어야 합니다. 비우면 저장만 하고 전송 안 함)', nearmissSubmitUrl||'');
+  if(v===null) return;
+  nearmissSubmitUrl = v.trim();
+  await storeSet('nearmissSubmitUrl', nearmissSubmitUrl);
+  toast(nearmissSubmitUrl ? '제출 URL 저장됨' : '제출 URL 해제됨');
+  renderNearmiss();
+};
+
+function renderNearmiss(){
+  const adm = document.getElementById('nearmiss-admin');
+  if(adm) adm.style.display = window.__adminMode ? 'block' : 'none';
+  const sEl = document.getElementById('nearmiss-submit-status');
+  if(sEl){ const pend=nearmisses.filter(x=>!x.submitted).length; sEl.textContent = nearmissSubmitUrl ? `저장 시 OneDrive 자동전송 ON · 미제출 ${pend}건` : '※ OneDrive 미설정 — ⚙에서 Power Automate URL을 1회 등록'; }
+  const el = document.getElementById('nearmiss-list'); if(!el) return;
+  if(nearmisses.length===0){ el.innerHTML='<div class="empty">등록된 결과서가 없습니다</div>'; return; }
+  el.innerHTML = `<table><thead><tr><th>구분</th><th>발생장소</th><th>발생일시</th><th>시급성</th><th>제출</th><th></th></tr></thead><tbody>
+  ${nearmisses.slice().reverse().map(r=>`
+    <tr>
+      <td style="font-size:12px;">${r.gubun||'-'}</td>
+      <td><strong>${(r.place||'-')}</strong><div style="color:var(--text-muted); font-size:11.5px;">${(r.content||'').slice(0,24)}</div></td>
+      <td style="font-family:var(--font-mono); font-size:12px;">${(r.datetime||'-').replace('T',' ')}</td>
+      <td style="text-align:center; font-size:12px;">${r.severity||'-'}</td>
+      <td style="text-align:center; font-size:12px;">${r.submitted?'✅':'—'}</td>
+      <td style="white-space:nowrap;"><button class="btn secondary small" onclick="printNearmiss('${r.id}')">인쇄</button> <button class="icon-btn" onclick="removeNearmiss('${r.id}')">✕</button></td>
+    </tr>`).join('')}
+  </tbody></table>`;
+}
+
+function nmChk(v){ return v ? '☑' : '☐'; }
+function nmEsc(s){ return (s==null?'':String(s)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+const NEARMISS_PRINT_CSS = `
+*{ box-sizing:border-box; font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif; }
+html,body{ margin:0; padding:0; }
+.nmp{ padding:2mm; }
+table.nmp-t{ width:100%; border-collapse:collapse; table-layout:fixed; }
+table.nmp-t td, table.nmp-t th{ border:1px solid #000; padding:5px 6px; font-size:12px; vertical-align:top; word-wrap:break-word; word-break:break-all; }
+table.nmp-t th{ background:#eef0f2; text-align:center; font-weight:700; vertical-align:middle; }
+.nmp-title{ text-align:center; font-weight:800; font-size:19px; letter-spacing:3px; padding:9px; }
+.nmp-val{ white-space:pre-wrap; }
+.nmp-c{ text-align:center; vertical-align:middle; }
+.nmp-photo{ text-align:center; vertical-align:middle; height:175px; }
+.nmp-photo img{ max-width:100%; max-height:168px; object-fit:contain; }
+`;
+function buildNearmissPrintHTML(r){
+  const risk = NEARMISS_RISKS.map(x=>`${nmChk((r.risk||[]).includes(x))} ${x}`).join('&nbsp;&nbsp;') + `&nbsp;&nbsp;${nmChk((r.risk||[]).includes('기타'))} 기타(${nmEsc(r.riskEtc||'')})`;
+  const gubun = `${nmChk(r.gubun==='아차사고')} 아차사고&nbsp;&nbsp;&nbsp;&nbsp;${nmChk(r.gubun==='잠재위험')} 잠재위험`;
+  const sev = `${nmChk(r.severity==='상')} 상&nbsp;&nbsp;${nmChk(r.severity==='중')} 중&nbsp;&nbsp;${nmChk(r.severity==='하')} 하`;
+  const dt = (r.datetime||'').replace('T',' ');
+  const img = s => s ? `<img src="${s}">` : '';
+  return `<div class="nmp">
+  <table class="nmp-t">
+    <colgroup>${'<col style="width:10%">'.repeat(10)}</colgroup>
+    <tr><td colspan="10" class="nmp-title">아차사고, 잠재위험 개선 결과서</td></tr>
+    <tr><th colspan="2">구분</th><td colspan="8" class="nmp-c">${gubun}</td></tr>
+    <tr><th colspan="2">발생장소</th><td colspan="4" class="nmp-val">${nmEsc(r.place||'')}</td><th colspan="2">발생일시</th><td colspan="2" class="nmp-val">${nmEsc(dt)}</td></tr>
+    <tr><th colspan="2">위험구분</th><td colspan="8">${risk}</td></tr>
+    <tr><th colspan="2">발생 내용</th><td colspan="8" class="nmp-val" style="height:72px;">${nmEsc(r.content||'')}</td></tr>
+    <tr><th colspan="2">원인 분석</th><td colspan="8" class="nmp-val" style="height:48px;">${nmEsc(r.cause||'')}</td></tr>
+    <tr><th colspan="2">개선일(예정일)</th><td colspan="3" class="nmp-val">${nmEsc(r.improveDate||'')}</td><th colspan="2">시급성(심각도)</th><td colspan="3" class="nmp-c">${sev}</td></tr>
+    <tr><th colspan="2">개선 조치</th><td colspan="8" class="nmp-val" style="height:56px;">${nmEsc(r.action||'')}</td></tr>
+    <tr><th colspan="5">개선 전 (사진)</th><th colspan="5">개선 후 (사진)</th></tr>
+    <tr><td colspan="5" class="nmp-photo">${img(r.photoBefore)}</td><td colspan="5" class="nmp-photo">${img(r.photoAfter)}</td></tr>
+    <tr><th colspan="2">개선 후 확인 결과</th><td colspan="8" class="nmp-val" style="height:44px;">${nmEsc(r.result||'')}</td></tr>
+    <tr><th colspan="2">재발방지 대책</th><td colspan="8" class="nmp-val" style="height:48px;">${nmEsc(r.prevention||'')}</td></tr>
+    <tr><th colspan="2">작성자</th><td colspan="3" class="nmp-val">${nmEsc(r.writer||'')}</td><th colspan="2">확인자</th><td colspan="3" class="nmp-val">${nmEsc(r.confirmer||'')} ${r.confirmer?'(팀장)':''}</td></tr>
+  </table></div>`;
+}
+window.printNearmiss = function(id){
+  const r = nearmisses.find(x=>x.id===id); if(!r) return;
+  openPrintWindow(buildNearmissPrintHTML(r), NEARMISS_PRINT_CSS);
+};
+
+
 function buildPanels(){
   const wrap = $('#panels');
   wrap.innerHTML = `
     <div class="panel active" id="panel-permit">${permitPanel()}</div>
-    <div class="panel" id="panel-checklist">${checklistPanel()}</div>
     <div class="panel" id="panel-heat">${heatPanel()}</div>
   `;
 }
@@ -2918,17 +3156,16 @@ async function init(){
   showPanel('permit');
 
   permits = await storeGet('permits', []);
+  nearmisses = await storeGet('nearmisses', []);
+  nearmissSubmitUrl = await storeGet('nearmissSubmitUrl', '');
   permitSeq = await storeGet('permitSeq', {});
   reportEmail = await storeGet('reportEmail', '');
   submitUrl = await storeGet('submitUrl', DEFAULT_SUBMIT_URL);
   checklists = await storeGet('checklists', []);
 
   window.onPermitTypeChange();
-  refreshPermitNo();
   renderPermits();
   renderArchive();
-  window.renderChecklistDraft();
-  renderChecklistHistory();
   renderHeatCheck();
 
   const dep = $('#h-deploy');
