@@ -329,6 +329,7 @@ clockTick(); setInterval(clockTick, 30000);
 /* ============ 메뉴 정의 ============ */
 const MENUS = [
   {id:'permit', title:'안전작업허가서', sub:'일반 / 화기·제한공간 양식별 작성, 발급 관리 및 원본 양식 인쇄', icon:'doc'},
+  {id:'ppe', title:'보호구 신청', sub:'보호구 지급 신청서 작성·제출(OneDrive 자동 저장) 및 인쇄', icon:'shield'},
   {id:'heat', title:'체감온도', sub:'기온·습도 기반 온열질환 예방 단계 산출', icon:'sun'},
 ];
 const ICONS = {
@@ -338,6 +339,7 @@ const ICONS = {
   layers:'<path d="M12 2l9 5-9 5-9-5 9-5z" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M3 12l9 5 9-5M3 16.5l9 5 9-5" stroke="currentColor" stroke-width="1.6" fill="none"/>',
   grid:'<rect x="3" y="3" width="7" height="7" stroke="currentColor" stroke-width="1.6" fill="none"/><rect x="14" y="3" width="7" height="7" stroke="currentColor" stroke-width="1.6" fill="none"/><rect x="3" y="14" width="7" height="7" stroke="currentColor" stroke-width="1.6" fill="none"/><rect x="14" y="14" width="7" height="7" stroke="currentColor" stroke-width="1.6" fill="none"/>',
   flag:'<path d="M5 21V4" stroke="currentColor" stroke-width="1.8"/><path d="M5 4h13l-3 4 3 4H5" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linejoin="round"/>',
+  shield:'<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linejoin="round"/><path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="1.6" fill="none"/>',
 };
 
 function buildNav(){
@@ -1495,6 +1497,217 @@ function heatStageOf(v){
 }
 let lastHeatResult = null;
 
+/* ============ 보호구 신청 ============ */
+let ppeReqs = [];
+const DEFAULT_PPE_SUBMIT_URL = 'https://default9ee95fecaf7942259ac8bcc5f3eb15.39.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/08/workflows/4056a01ff42e41499c0f7175df88529e/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=j21zYyllCjApWkM_6NbBZ21edXYwpfdbvjqpNubxvQo';
+let ppeSubmitUrl = '';
+const PR_PROCESS_OPTS = '<option value="">선택하세요</option><option value="#1호 태화하이드로젠파워">#1호 태화하이드로젠파워</option><option value="#2호 태화하이드로젠파워">#2호 태화하이드로젠파워</option><option value="#1호 울산에너루트">#1호 울산에너루트</option><option value="#2호 울산에너루트">#2호 울산에너루트</option><option value="#3호 울산에너루트">#3호 울산에너루트</option>';
+
+function ppePanel(){
+  return `
+  <div class="card">
+    <h3><span class="bar"></span>보호구 신청서</h3>
+    <div class="grid cols-3">
+      <div class="field"><label>신청일</label><input id="pr-date" type="date" value="${todayStr()}"></div>
+      <div class="field"><label>공정명</label><select id="pr-process">${PR_PROCESS_OPTS}</select></div>
+      <div class="field"><label>신청부서</label><input id="pr-dept" placeholder="예: 운영팀"></div>
+    </div>
+    <div class="field"><label>신청자(직책/성명)</label><input id="pr-applicant" placeholder="예: 매니저/홍길동"></div>
+  </div>
+
+  <div class="card">
+    <h3><span class="bar"></span>신청 품목 <span style="font-size:11.5px; color:var(--text-muted); font-weight:400;">(필요 수량을 입력하세요)</span></h3>
+    <div id="ppe-req-area"></div>
+  </div>
+
+  <div class="card">
+    <h3><span class="bar"></span>신청사유</h3>
+    <div class="field"><textarea id="pr-reason" placeholder="신청 사유를 입력하세요 (예: 신규 입사자 지급, 노후 교체 등)"></textarea></div>
+    <div style="display:flex; gap:8px;">
+      <button class="btn" onclick="addPpeReq()">신청서 저장</button>
+      <button class="btn secondary" onclick="resetPpeForm()">입력값 초기화</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3><span class="bar"></span>신청 현황</h3>
+    <div id="ppe-req-list"></div>
+    <div id="ppe-xlsx-btn" style="margin-top:12px; display:none;">
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <button class="btn secondary small" onclick="exportPpeExcel()">엑셀로 내려받기</button>
+        <button class="btn small" onclick="submitPpeReqs()">📤 미제출 재전송</button>
+        <button class="icon-btn" title="제출(OneDrive 연동) 설정" onclick="configurePpeSubmitUrl()">⚙</button>
+      </div>
+      <div id="ppe-submit-status" style="margin-top:8px; font-size:11.5px; color:var(--text-muted);"></div>
+    </div>
+  </div>`;
+}
+
+function renderPpeReqArea(){
+  const el = $('#ppe-req-area'); if(!el) return;
+  el.innerHTML = `<table><thead><tr><th>품목</th><th style="width:140px;">신청수량</th></tr></thead><tbody>
+  ${PPE_LIST.map(p => `<tr><td>${p}</td><td><input type="number" min="0" step="1" data-ppe-item="${p.replace(/"/g,'&quot;')}" placeholder="0" style="width:100px;"></td></tr>`).join('')}
+    <tr><td><input id="pr-etc-name" placeholder="기타 품목명"></td><td><input type="number" min="0" step="1" id="pr-etc-qty" placeholder="0" style="width:100px;"></td></tr>
+  </tbody></table>`;
+}
+
+function collectPpeReq(){
+  const items = [];
+  $$('#ppe-req-area input[data-ppe-item]').forEach(inp => {
+    const q = parseInt(inp.value, 10);
+    if(q > 0) items.push({name: inp.dataset.ppeItem, qty: q});
+  });
+  const en = ($('#pr-etc-name') ? $('#pr-etc-name').value.trim() : '');
+  const eq = parseInt(($('#pr-etc-qty') ? $('#pr-etc-qty').value : ''), 10);
+  if(en && eq > 0) items.push({name: en, qty: eq});
+  return {
+    date: $('#pr-date').value, process: $('#pr-process').value.trim(), dept: $('#pr-dept').value.trim(),
+    applicant: $('#pr-applicant').value.trim(), reason: $('#pr-reason').value.trim(), items,
+  };
+}
+
+function resetPpeFields(){
+  ['pr-dept','pr-applicant','pr-reason','pr-etc-name','pr-etc-qty'].forEach(id => { const e = document.getElementById(id); if(e) e.value=''; });
+  const d = document.getElementById('pr-process'); if(d) d.value='';
+  const dt = document.getElementById('pr-date'); if(dt) dt.value = todayStr();
+  renderPpeReqArea();
+}
+window.resetPpeForm = function(){
+  if(!confirm('작성 중인 입력값을 모두 초기화할까요?')) return;
+  resetPpeFields(); toast('입력값이 초기화되었습니다');
+};
+
+window.addPpeReq = async function(){
+  const draft = collectPpeReq();
+  if(draft.items.length === 0){ toast('신청 품목의 수량을 1개 이상 입력해 주세요'); return; }
+  if(!draft.applicant){ toast('신청자를 입력해 주세요'); return; }
+  const rec = { id: uid(), status: '작성완료', submitted: false, ...draft };
+  ppeReqs.push(rec);
+  await storeSet('ppeReqs', ppeReqs);
+  let autoMsg = '';
+  if(ppeSubmitUrl){
+    const sent = await sendPpeReqRow(rec);
+    await storeSet('ppeReqs', ppeReqs);
+    autoMsg = sent ? ' · OneDrive 전송됨 ✅' : ' · 전송 실패(미제출, 재전송 가능) ⚠';
+  }
+  resetPpeFields();
+  renderPpeReqs(); toast(`보호구 신청서가 저장되었습니다${autoMsg}`);
+};
+window.removePpeReq = async function(id){
+  ppeReqs = ppeReqs.filter(x => x.id !== id);
+  await storeSet('ppeReqs', ppeReqs); renderPpeReqs();
+};
+
+function ppeReqToRow(r){
+  const detail = (r.items||[]).map(it => `${it.name}×${it.qty}`).join(', ');
+  const total = (r.items||[]).reduce((s,it) => s + (parseInt(it.qty,10)||0), 0);
+  return {
+    신청일: r.date || '', 공정명: r.process || '', 신청부서: r.dept || '',
+    신청자: r.applicant || '', 품목내역: detail,
+    신청수량합계: total, 신청사유: r.reason || '',
+    상태: r.status || '', 제출시각: new Date().toISOString(),
+  };
+}
+async function sendPpeReqRow(r){
+  if(!ppeSubmitUrl) return false;
+  try{
+    await fetch(ppeSubmitUrl, { method:'POST', mode:'no-cors', headers:{'Content-Type':'application/json'}, body: JSON.stringify(ppeReqToRow(r)) });
+    r.submitted = true; r.submittedAt = new Date().toISOString(); return true;
+  }catch(e){ return false; }
+}
+window.configurePpeSubmitUrl = async function(){
+  const v = prompt(
+    '보호구 신청현황을 OneDrive 엑셀(보호구 신청현황.xlsx)에 자동 저장하려면,\n' +
+    'Power Automate "HTTP 요청을 받을 때" 트리거의 URL을 붙여넣으세요.\n\n' +
+    '(비우면 저장이 취소됩니다.)',
+    ppeSubmitUrl || ''
+  );
+  if(v === null) return;
+  ppeSubmitUrl = v.trim();
+  await storeSet('ppeSubmitUrl', ppeSubmitUrl);
+  toast(ppeSubmitUrl ? '제출 URL이 저장되었습니다' : '제출 URL이 해제되었습니다');
+  renderPpeReqs();
+};
+window.submitPpeReqs = async function(){
+  const pending = ppeReqs.filter(r => !r.submitted);
+  if(pending.length === 0){ toast('제출할 신규 신청서가 없습니다 (모두 제출됨)'); return; }
+  if(!ppeSubmitUrl){
+    alert(
+      '⚠ OneDrive 자동 저장을 위해 먼저 1회 설정이 필요합니다.\n\n' +
+      '[설정 방법]\n' +
+      '1) make.powerautomate.com → 내 흐름 → 새 흐름 → "인스턴트 클라우드 흐름"\n' +
+      '2) 트리거: "HTTP 요청을 받을 때"\n' +
+      '3) "Excel Online(Business) - 표에 행 추가" 동작 추가\n' +
+      '   - 파일: 보호구 신청현황.xlsx / 표: 보호구신청 (엑셀에서 "표"로 지정)\n' +
+      '   - 열 매핑: 신청일·공정명·신청부서·신청자·품목내역·신청수량합계·신청사유·상태·제출시각\n' +
+      '4) 저장 후 생성되는 HTTP POST URL 복사 → 아래 ⚙ 버튼에 붙여넣기\n\n' +
+      '지금 URL을 입력하시겠습니까?'
+    );
+    window.configurePpeSubmitUrl();
+    return;
+  }
+  const statusEl = $('#ppe-submit-status');
+  if(statusEl) statusEl.textContent = `제출 중… (${pending.length}건)`;
+  let ok=0, fail=0;
+  for(const r of pending){ const sent = await sendPpeReqRow(r); if(sent) ok++; else fail++; }
+  await storeSet('ppeReqs', ppeReqs);
+  renderPpeReqs();
+  if(statusEl) statusEl.textContent = fail ? `제출 완료 ${ok}건 · 실패 ${fail}건` : `✅ ${ok}건 제출 완료 — OneDrive 엑셀에 행이 추가됩니다`;
+  toast(fail ? `제출 ${ok}건 완료, ${fail}건 실패` : `${ok}건 제출 완료`);
+};
+
+function renderPpeReqs(){
+  const el = $('#ppe-req-list'); if(!el) return;
+  const btn = $('#ppe-xlsx-btn'); if(btn) btn.style.display = (ppeReqs.length && window.__adminMode) ? 'block' : 'none';
+  const sEl = $('#ppe-submit-status');
+  if(sEl){
+    const pend = ppeReqs.filter(r=>!r.submitted).length;
+    sEl.textContent = ppeSubmitUrl
+      ? `저장 시 OneDrive 자동전송 ON · 미제출 ${pend}건`
+      : '※ OneDrive 자동저장 미설정 — ⚙ 버튼에서 Power Automate URL을 1회 등록하세요';
+  }
+  if(ppeReqs.length === 0){ el.innerHTML = '<div class="empty">등록된 신청서가 없습니다</div>'; return; }
+  el.innerHTML = `<table><thead><tr><th>신청일</th><th>공정명</th><th>신청자</th><th>품목내역</th><th>상태</th><th>제출</th><th></th></tr></thead><tbody>
+  ${ppeReqs.slice().reverse().map(r => `
+    <tr>
+      <td style="font-family:var(--font-mono); font-size:12px;">${r.date || '-'}</td>
+      <td style="font-size:12px;">${r.process || '-'}</td>
+      <td style="font-size:12px;">${r.applicant || '-'}</td>
+      <td style="font-size:11.5px;">${(r.items||[]).map(it=>`${it.name}×${it.qty}`).join(', ')}</td>
+      <td>${STATUS_CHIP[r.status] || r.status || ''}</td>
+      <td style="text-align:center; font-size:12px;">${r.submitted ? '✅' : '—'}</td>
+      <td style="white-space:nowrap;"><button class="icon-btn" onclick="removePpeReq('${r.id}')">✕</button></td>
+    </tr>`).join('')}
+  </tbody></table>`;
+}
+
+
+function ppeListSheet(list){
+  const H = v => ({v, style:S.HEAD});
+  const C = v => ({v, style:S.CELL});
+  const M = v => ({v, style:S.CENTER});
+  const rows = [], heights = [];
+  const push = (c,h) => { rows.push(c); heights.push(h||null); };
+  push(span('보호구 신청현황', S.TITLE, 9), 26);
+  push([], 6);
+  push([H('No'),H('신청일'),H('공정명'),H('신청부서'),H('신청자'),H('품목내역'),H('수량합계'),H('신청사유'),H('상태')], 26);
+  list.forEach((r,i)=>{
+    const detail=(r.items||[]).map(it=>`${it.name}×${it.qty}`).join(', ');
+    const total=(r.items||[]).reduce((s,it)=>s+(parseInt(it.qty,10)||0),0);
+    push([M(i+1),M(r.date||''),C(r.process||''),M(r.dept||''),M(r.applicant||''),C(detail),M(total),C(r.reason||''),M(r.status||'')],22);
+  });
+  return {name:'보호구신청현황', rows, heights, widths:[6,12,16,12,14,32,9,26,10]};
+}
+window.exportPpeExcel = function(){
+  if(!ppeReqs.length){ toast('신청 내역이 없습니다'); return; }
+  try{
+    downloadBlob(buildXlsx([ppeListSheet(ppeReqs.slice().reverse())]), '보호구_신청현황.xlsx');
+    toast('엑셀 파일이 다운로드되었습니다 (' + ppeReqs.length + '건)');
+  }catch(e){ toast('엑셀 생성 중 오류'); console.error(e); }
+};
+
+
+/* ============ 2. 체감온도 ============ */
 function heatPanel(){
   return `
   <div class="grid cols-2">
@@ -3146,6 +3359,7 @@ function buildPanels(){
   const wrap = $('#panels');
   wrap.innerHTML = `
     <div class="panel active" id="panel-permit">${permitPanel()}</div>
+    <div class="panel" id="panel-ppe">${ppePanel()}</div>
     <div class="panel" id="panel-heat">${heatPanel()}</div>
   `;
 }
@@ -3162,9 +3376,13 @@ async function init(){
   reportEmail = await storeGet('reportEmail', '');
   submitUrl = await storeGet('submitUrl', DEFAULT_SUBMIT_URL);
   checklists = await storeGet('checklists', []);
+  ppeReqs = await storeGet('ppeReqs', []);
+  ppeSubmitUrl = await storeGet('ppeSubmitUrl', DEFAULT_PPE_SUBMIT_URL);
 
   window.onPermitTypeChange();
   renderPermits();
+  renderPpeReqArea();
+  renderPpeReqs();
   renderArchive();
   renderHeatCheck();
 
